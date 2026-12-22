@@ -1,0 +1,250 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sonos account",
+        "description": "Enter your Sonos account once, for the whole home. It stays in Home Assistant and is only used to sign in to Sonos.",
+        "data": {
+          "email": "Sonos email address",
+          "password": "Sonos password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sonos password",
+        "description": "Sonos refused the sign-in for {email}. Enter the current password.",
+        "data": {
+          "password": "Sonos password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Sonos refused the sign-in. Check the address and the password. Two-factor authentication is not supported.",
+      "cannot_connect": "Sonos cannot be reached, or its sign-in page has changed. The log has the details.",
+      "no_service": "Signed in, but no supported service is linked to your Sonos system."
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured.",
+      "reauth_successful": "Password updated."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "connexion": {
+        "name": "Connection",
+        "state": {
+          "connecte": "Connected",
+          "erreur": "Error"
+        },
+        "state_attributes": {
+          "premiere_connexion": {
+            "name": "First sign-in"
+          },
+          "derniere_connexion": {
+            "name": "Last sign-in"
+          },
+          "dernier_controle": {
+            "name": "Last check"
+          },
+          "controles_reussis": {
+            "name": "Successful checks"
+          },
+          "reconnexions": {
+            "name": "Reconnections"
+          },
+          "test_connexion": {
+            "name": "Connection test"
+          },
+          "derniere_erreur": {
+            "name": "Last error"
+          },
+          "version": {
+            "name": "Version"
+          }
+        }
+      },
+      "fin_session": {
+        "name": "Session end"
+      },
+      "playlists": {
+        "name": "Playlists"
+      }
+    },
+    "button": {
+      "tester_connexion": {
+        "name": "Test connection"
+      }
+    }
+  },
+  "exceptions": {
+    "not_connected": {
+      "message": "Sonos Catalogue is not connected."
+    },
+    "service_not_enabled": {
+      "message": "This service is not available in Sonos Catalogue."
+    },
+    "nothing_to_play": {
+      "message": "There is nothing to play here."
+    },
+    "playlist_gone": {
+      "message": "This Sonos playlist no longer exists."
+    },
+    "speaker_refused": {
+      "message": "The speaker refused the command ({error})."
+    },
+    "not_started": {
+      "message": "The speaker received the music but did not start playing."
+    },
+    "unknown_speaker": {
+      "message": "Unknown Sonos speaker: {speakers}"
+    },
+    "catalogue_unavailable": {
+      "message": "The Sonos catalogue is unavailable: {error}"
+    },
+    "speaker_silent": {
+      "message": "The speaker did not answer ({error})."
+    },
+    "queue_changed": {
+      "message": "The queue has changed in the meantime. Try again."
+    },
+    "playlist_not_found": {
+      "message": "Playlist not found: {name}"
+    },
+    "station_not_found": {
+      "message": "Station not found: {name}"
+    },
+    "login_failed": {
+      "message": "Could not sign in to Sonos: {error}"
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Play music from the catalogue",
+      "description": "Plays one specific item. Used by the player's schedules.",
+      "fields": {
+        "entity_id": {
+          "name": "Speakers",
+          "description": "Several speakers are grouped automatically."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Kind of item."
+        },
+        "id": {
+          "name": "Identifier",
+          "description": "Identifier of the item in its service."
+        },
+        "service": {
+          "name": "Service",
+          "description": "Identifier of the music service."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Displayed name."
+        },
+        "image": {
+          "name": "Artwork",
+          "description": "Image address."
+        },
+        "shuffle": {
+          "name": "Shuffle",
+          "description": "Shuffle the tracks."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Final volume of each speaker. Empty: leave it unchanged."
+        },
+        "ramp": {
+          "name": "Volume ramp",
+          "description": "Time, in seconds, to reach that volume gently. 0: right away."
+        }
+      }
+    },
+    "play_playlist": {
+      "name": "Play an Amazon Music playlist",
+      "description": "Plays one of your playlists on one or more Sonos speakers.",
+      "fields": {
+        "entity_id": {
+          "name": "Speakers",
+          "description": "Several speakers are grouped automatically."
+        },
+        "playlist": {
+          "name": "Playlist",
+          "description": "Exact name, as in Amazon Music."
+        },
+        "shuffle": {
+          "name": "Shuffle",
+          "description": "Shuffle the tracks."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "Replace the queue, play next or add to the end."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Final volume of each speaker. Empty: leave it unchanged."
+        },
+        "ramp": {
+          "name": "Volume ramp",
+          "description": "Time, in seconds, to reach that volume gently. 0: right away."
+        }
+      }
+    },
+    "play_station": {
+      "name": "Play a radio station",
+      "description": "Finds a station by name and plays it.",
+      "fields": {
+        "entity_id": {
+          "name": "Speakers",
+          "description": "Several speakers are grouped automatically."
+        },
+        "station": {
+          "name": "Station",
+          "description": "Station name, for example Jingle Bell Pop."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Final volume of each speaker. Empty: leave it unchanged."
+        },
+        "ramp": {
+          "name": "Volume ramp",
+          "description": "Time, in seconds, to reach that volume gently. 0: right away."
+        }
+      }
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "play": "Play now",
+        "next": "Play next",
+        "add": "Add to queue"
+      }
+    },
+    "type": {
+      "options": {
+        "playlist": "Playlist",
+        "album": "Album",
+        "track": "Track",
+        "station": "Station",
+        "sonos_playlist": "Sonos playlist"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Services to show",
+        "description": "Only supported services linked in the Sonos app appear here.",
+        "data": {
+          "services": "Services"
+        }
+      }
+    },
+    "error": {
+      "choose_one": "Keep at least one service."
+    },
+    "abort": {
+      "not_loaded": "The integration must be connected to choose the services."
+    }
+  }
+}

@@ -1,0 +1,250 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Account Sonos",
+        "description": "Inserisci il tuo account Sonos una sola volta, per tutta la casa. Resta in Home Assistant e serve solo per accedere a Sonos.",
+        "data": {
+          "email": "Indirizzo email Sonos",
+          "password": "Password Sonos"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Password Sonos",
+        "description": "Sonos ha rifiutato l'accesso di {email}. Inserisci la password attuale.",
+        "data": {
+          "password": "Password Sonos"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Sonos ha rifiutato l'accesso. Controlla l'indirizzo e la password. L'autenticazione a due fattori non è supportata.",
+      "cannot_connect": "Sonos non è raggiungibile o la sua pagina di accesso è cambiata. I dettagli sono nel registro.",
+      "no_service": "Accesso riuscito, ma nessun servizio supportato è collegato al tuo sistema Sonos."
+    },
+    "abort": {
+      "single_instance_allowed": "Già configurato.",
+      "reauth_successful": "Password aggiornata."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "connexion": {
+        "name": "Connessione",
+        "state": {
+          "connecte": "Connesso",
+          "erreur": "Errore"
+        },
+        "state_attributes": {
+          "premiere_connexion": {
+            "name": "Primo accesso"
+          },
+          "derniere_connexion": {
+            "name": "Ultimo accesso"
+          },
+          "dernier_controle": {
+            "name": "Ultimo controllo"
+          },
+          "controles_reussis": {
+            "name": "Controlli riusciti"
+          },
+          "reconnexions": {
+            "name": "Riconnessioni"
+          },
+          "test_connexion": {
+            "name": "Verifica della connessione"
+          },
+          "derniere_erreur": {
+            "name": "Ultimo errore"
+          },
+          "version": {
+            "name": "Versione"
+          }
+        }
+      },
+      "fin_session": {
+        "name": "Fine della sessione"
+      },
+      "playlists": {
+        "name": "Playlist"
+      }
+    },
+    "button": {
+      "tester_connexion": {
+        "name": "Verifica la connessione"
+      }
+    }
+  },
+  "exceptions": {
+    "not_connected": {
+      "message": "Sonos Catalogue non è connesso."
+    },
+    "service_not_enabled": {
+      "message": "Questo servizio non è disponibile in Sonos Catalogue."
+    },
+    "nothing_to_play": {
+      "message": "Qui non c'è nulla da riprodurre."
+    },
+    "playlist_gone": {
+      "message": "Questa playlist Sonos non esiste più."
+    },
+    "speaker_refused": {
+      "message": "Il diffusore ha rifiutato il comando ({error})."
+    },
+    "not_started": {
+      "message": "Il diffusore ha ricevuto la musica, ma la riproduzione non è partita."
+    },
+    "unknown_speaker": {
+      "message": "Diffusore Sonos sconosciuto: {speakers}"
+    },
+    "catalogue_unavailable": {
+      "message": "Il catalogo Sonos non è disponibile: {error}"
+    },
+    "speaker_silent": {
+      "message": "Il diffusore non ha risposto ({error})."
+    },
+    "queue_changed": {
+      "message": "Nel frattempo la coda è cambiata. Riprova."
+    },
+    "playlist_not_found": {
+      "message": "Playlist non trovata: {name}"
+    },
+    "station_not_found": {
+      "message": "Stazione non trovata: {name}"
+    },
+    "login_failed": {
+      "message": "Impossibile accedere a Sonos: {error}"
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Riproduci musica dal catalogo",
+      "description": "Riproduce un elemento preciso. Usato dalle programmazioni del lettore.",
+      "fields": {
+        "entity_id": {
+          "name": "Diffusori",
+          "description": "Più diffusori vengono raggruppati automaticamente."
+        },
+        "type": {
+          "name": "Tipo",
+          "description": "Genere di elemento."
+        },
+        "id": {
+          "name": "Identificativo",
+          "description": "Identificativo dell'elemento nel suo servizio."
+        },
+        "service": {
+          "name": "Servizio",
+          "description": "Identificativo del servizio musicale."
+        },
+        "title": {
+          "name": "Titolo",
+          "description": "Nome visualizzato."
+        },
+        "image": {
+          "name": "Copertina",
+          "description": "Indirizzo dell'immagine."
+        },
+        "shuffle": {
+          "name": "Casuale",
+          "description": "Riproduce i brani in ordine casuale."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Volume finale di ogni diffusore. Vuoto: non modificarlo."
+        },
+        "ramp": {
+          "name": "Aumento del volume",
+          "description": "Tempo, in secondi, per raggiungere gradualmente quel volume. 0: subito."
+        }
+      }
+    },
+    "play_playlist": {
+      "name": "Riproduci una playlist di Amazon Music",
+      "description": "Riproduce una delle tue playlist su uno o più diffusori Sonos.",
+      "fields": {
+        "entity_id": {
+          "name": "Diffusori",
+          "description": "Più diffusori vengono raggruppati automaticamente."
+        },
+        "playlist": {
+          "name": "Playlist",
+          "description": "Nome esatto, come in Amazon Music."
+        },
+        "shuffle": {
+          "name": "Casuale",
+          "description": "Riproduce i brani in ordine casuale."
+        },
+        "mode": {
+          "name": "Modalità",
+          "description": "Sostituire la coda, riprodurre dopo o aggiungere alla fine."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Volume finale di ogni diffusore. Vuoto: non modificarlo."
+        },
+        "ramp": {
+          "name": "Aumento del volume",
+          "description": "Tempo, in secondi, per raggiungere gradualmente quel volume. 0: subito."
+        }
+      }
+    },
+    "play_station": {
+      "name": "Riproduci una stazione radio",
+      "description": "Cerca una stazione per nome e la riproduce.",
+      "fields": {
+        "entity_id": {
+          "name": "Diffusori",
+          "description": "Più diffusori vengono raggruppati automaticamente."
+        },
+        "station": {
+          "name": "Stazione",
+          "description": "Nome della stazione, ad esempio Jingle Bell Pop."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Volume finale di ogni diffusore. Vuoto: non modificarlo."
+        },
+        "ramp": {
+          "name": "Aumento del volume",
+          "description": "Tempo, in secondi, per raggiungere gradualmente quel volume. 0: subito."
+        }
+      }
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "play": "Riproduci ora",
+        "next": "Riproduci dopo",
+        "add": "Aggiungi alla coda"
+      }
+    },
+    "type": {
+      "options": {
+        "playlist": "Playlist",
+        "album": "Album",
+        "track": "Brano",
+        "station": "Stazione",
+        "sonos_playlist": "Playlist Sonos"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Servizi da mostrare",
+        "description": "Qui compaiono solo i servizi supportati e collegati nell'app Sonos.",
+        "data": {
+          "services": "Servizi"
+        }
+      }
+    },
+    "error": {
+      "choose_one": "Mantieni almeno un servizio."
+    },
+    "abort": {
+      "not_loaded": "L'integrazione deve essere connessa per scegliere i servizi."
+    }
+  }
+}

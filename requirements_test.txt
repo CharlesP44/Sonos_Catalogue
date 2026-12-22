@@ -1,0 +1,8 @@
+# Home Assistant's official test package: its version is the Home Assistant version.
+# The bluetooth extra pins the libraries that its fixtures replace.
+pytest-homeassistant[bluetooth]==2026.12.3
+# The frontend component, a dependency of the integration. Keep the version from
+# package_constraints.txt of the same Home Assistant.
+home-assistant-frontend==20261125.7
+# Speaker library, in the version required by Home Assistant's Sonos integration.
+soco==0.32.5

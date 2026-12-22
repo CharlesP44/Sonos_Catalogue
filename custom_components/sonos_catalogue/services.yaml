@@ -1,0 +1,95 @@
+play:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          multiple: true
+          filter:
+            integration: sonos
+            domain: media_player
+    type:
+      required: true
+      selector:
+        select:
+          translation_key: type
+          options: [playlist, album, track, station, sonos_playlist]
+    id:
+      required: true
+      selector:
+        text:
+    service:
+      default: com.amazonmusic.sonos
+      selector:
+        text:
+    title:
+      selector:
+        text:
+    image:
+      selector:
+        text:
+    shuffle:
+      default: false
+      selector:
+        boolean:
+    volume:
+      selector:
+        number: {min: 1, max: 100, unit_of_measurement: "%"}
+    ramp:
+      default: 0
+      selector:
+        number: {min: 0, max: 3600, step: 30, unit_of_measurement: s, mode: box}
+play_playlist:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          multiple: true
+          filter:
+            integration: sonos
+            domain: media_player
+    playlist:
+      required: true
+      example: Dance Hits
+      selector:
+        text:
+    shuffle:
+      default: false
+      selector:
+        boolean:
+    mode:
+      default: play
+      selector:
+        select:
+          translation_key: mode
+          options: [play, next, add]
+    volume:
+      selector:
+        number: {min: 1, max: 100, unit_of_measurement: "%"}
+    ramp:
+      default: 0
+      selector:
+        number: {min: 0, max: 3600, step: 30, unit_of_measurement: s, mode: box}
+play_station:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          multiple: true
+          filter:
+            integration: sonos
+            domain: media_player
+    station:
+      required: true
+      example: Jingle Bell Pop
+      selector:
+        text:
+    volume:
+      selector:
+        number: {min: 1, max: 100, unit_of_measurement: "%"}
+    ramp:
+      default: 0
+      selector:
+        number: {min: 0, max: 3600, step: 30, unit_of_measurement: s, mode: box}

@@ -1,0 +1,94 @@
+name: Release
+
+# Publishes a release with sonos_catalogue.zip, which HACS installs (hacs.json:
+# zip_release + filename) and whose download counter it shows.
+#
+# Releases of this repository are immutable: once published, a release accepts
+# no more files. So this workflow creates the release as a draft, attaches the
+# zip, then publishes it.
+#
+# To run it: Actions > Release > Run workflow, with the version from
+# manifest.json (e.g. 1.1.0b1 or 1.1.0). A version with a, b or rc is published
+# as a pre-release. The notes are the CHANGELOG.md section of that version
+# (without its pre-release suffix).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version from manifest.json (without the v), e.g. 1.1.0b1"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build zip and publish the release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          manifest_version=$(jq -r .version custom_components/sonos_catalogue/manifest.json)
+          if [ "$manifest_version" != "$VERSION" ]; then
+            echo "::error::manifest.json version ($manifest_version) != $VERSION"
+            exit 1
+          fi
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release v$VERSION already exists"
+            exit 1
+          fi
+
+      - name: Build zip
+        # HACS extracts the zip straight into custom_components/sonos_catalogue:
+        # the files must be at the root of the zip.
+        run: |
+          cd custom_components/sonos_catalogue
+          zip -r "$GITHUB_WORKSPACE/sonos_catalogue.zip" . -x '*__pycache__*' '*.pyc'
+          unzip -l "$GITHUB_WORKSPACE/sonos_catalogue.zip"
+
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          base="${VERSION%%[ab]*}"
+          base="${base%%rc*}"
+          awk -v h="## $base" '
+            $0 == h { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > section.md
+          if [ ! -s section.md ]; then
+            echo "::error::Section '## $base' not found in CHANGELOG.md"
+            exit 1
+          fi
+          if [ "$base" != "$VERSION" ]; then
+            {
+              echo "**Test pre-release.** To see it in the Marketplace, turn on beta versions on the integration page. Back up Home Assistant before updating."
+              echo
+            } > notes.md
+            echo "PRERELEASE=--prerelease" >> "$GITHUB_ENV"
+          fi
+          cat section.md >> notes.md
+          cat notes.md
+
+      - name: Create the draft, attach the zip, publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ inputs.version }}
+        run: |
+          gh release create "$TAG" sonos_catalogue.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes-file notes.md \
+            --draft $PRERELEASE
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'

@@ -1,0 +1,250 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Cuenta de Sonos",
+        "description": "Introduce tu cuenta de Sonos una sola vez para toda la casa. Se queda en Home Assistant y solo se usa para iniciar sesión en Sonos.",
+        "data": {
+          "email": "Correo electrónico de Sonos",
+          "password": "Contraseña de Sonos"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Contraseña de Sonos",
+        "description": "Sonos ha rechazado el inicio de sesión de {email}. Introduce la contraseña actual.",
+        "data": {
+          "password": "Contraseña de Sonos"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Sonos ha rechazado el inicio de sesión. Comprueba la dirección y la contraseña. La verificación en dos pasos no es compatible.",
+      "cannot_connect": "No se puede acceder a Sonos o su página de inicio de sesión ha cambiado. El registro contiene los detalles.",
+      "no_service": "Sesión iniciada, pero no hay ningún servicio compatible vinculado a tu sistema Sonos."
+    },
+    "abort": {
+      "single_instance_allowed": "Ya está configurado.",
+      "reauth_successful": "Contraseña actualizada."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "connexion": {
+        "name": "Conexión",
+        "state": {
+          "connecte": "Conectado",
+          "erreur": "Error"
+        },
+        "state_attributes": {
+          "premiere_connexion": {
+            "name": "Primer inicio de sesión"
+          },
+          "derniere_connexion": {
+            "name": "Último inicio de sesión"
+          },
+          "dernier_controle": {
+            "name": "Última comprobación"
+          },
+          "controles_reussis": {
+            "name": "Comprobaciones correctas"
+          },
+          "reconnexions": {
+            "name": "Reconexiones"
+          },
+          "test_connexion": {
+            "name": "Prueba de conexión"
+          },
+          "derniere_erreur": {
+            "name": "Último error"
+          },
+          "version": {
+            "name": "Versión"
+          }
+        }
+      },
+      "fin_session": {
+        "name": "Fin de la sesión"
+      },
+      "playlists": {
+        "name": "Playlists"
+      }
+    },
+    "button": {
+      "tester_connexion": {
+        "name": "Probar la conexión"
+      }
+    }
+  },
+  "exceptions": {
+    "not_connected": {
+      "message": "Sonos Catalogue no está conectado."
+    },
+    "service_not_enabled": {
+      "message": "Este servicio no está disponible en Sonos Catalogue."
+    },
+    "nothing_to_play": {
+      "message": "Aquí no hay nada que reproducir."
+    },
+    "playlist_gone": {
+      "message": "Esta playlist de Sonos ya no existe."
+    },
+    "speaker_refused": {
+      "message": "El altavoz ha rechazado la orden ({error})."
+    },
+    "not_started": {
+      "message": "El altavoz ha recibido la música, pero la reproducción no ha empezado."
+    },
+    "unknown_speaker": {
+      "message": "Altavoz Sonos desconocido: {speakers}"
+    },
+    "catalogue_unavailable": {
+      "message": "El catálogo de Sonos no está disponible: {error}"
+    },
+    "speaker_silent": {
+      "message": "El altavoz no ha respondido ({error})."
+    },
+    "queue_changed": {
+      "message": "La cola ha cambiado mientras tanto. Inténtalo de nuevo."
+    },
+    "playlist_not_found": {
+      "message": "Playlist no encontrada: {name}"
+    },
+    "station_not_found": {
+      "message": "Emisora no encontrada: {name}"
+    },
+    "login_failed": {
+      "message": "No se pudo iniciar sesión en Sonos: {error}"
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Reproducir música del catálogo",
+      "description": "Reproduce un elemento concreto. Lo usan las programaciones del reproductor.",
+      "fields": {
+        "entity_id": {
+          "name": "Altavoces",
+          "description": "Si hay varios altavoces, se agrupan automáticamente."
+        },
+        "type": {
+          "name": "Tipo",
+          "description": "Clase de elemento."
+        },
+        "id": {
+          "name": "Identificador",
+          "description": "Identificador del elemento en su servicio."
+        },
+        "service": {
+          "name": "Servicio",
+          "description": "Identificador del servicio de música."
+        },
+        "title": {
+          "name": "Título",
+          "description": "Nombre mostrado."
+        },
+        "image": {
+          "name": "Carátula",
+          "description": "Dirección de la imagen."
+        },
+        "shuffle": {
+          "name": "Aleatorio",
+          "description": "Mezclar las canciones."
+        },
+        "volume": {
+          "name": "Volumen",
+          "description": "Volumen final de cada altavoz. Vacío: no cambiarlo."
+        },
+        "ramp": {
+          "name": "Subida del volumen",
+          "description": "Tiempo, en segundos, para alcanzar ese volumen poco a poco. 0: de inmediato."
+        }
+      }
+    },
+    "play_playlist": {
+      "name": "Reproducir una playlist de Amazon Music",
+      "description": "Reproduce una de tus playlists en uno o varios altavoces Sonos.",
+      "fields": {
+        "entity_id": {
+          "name": "Altavoces",
+          "description": "Si hay varios altavoces, se agrupan automáticamente."
+        },
+        "playlist": {
+          "name": "Playlist",
+          "description": "Nombre exacto, como en Amazon Music."
+        },
+        "shuffle": {
+          "name": "Aleatorio",
+          "description": "Mezclar las canciones."
+        },
+        "mode": {
+          "name": "Modo",
+          "description": "Sustituir la cola, reproducir a continuación o añadir al final."
+        },
+        "volume": {
+          "name": "Volumen",
+          "description": "Volumen final de cada altavoz. Vacío: no cambiarlo."
+        },
+        "ramp": {
+          "name": "Subida del volumen",
+          "description": "Tiempo, en segundos, para alcanzar ese volumen poco a poco. 0: de inmediato."
+        }
+      }
+    },
+    "play_station": {
+      "name": "Reproducir una emisora de radio",
+      "description": "Busca una emisora por su nombre y la reproduce.",
+      "fields": {
+        "entity_id": {
+          "name": "Altavoces",
+          "description": "Si hay varios altavoces, se agrupan automáticamente."
+        },
+        "station": {
+          "name": "Emisora",
+          "description": "Nombre de la emisora, por ejemplo Jingle Bell Pop."
+        },
+        "volume": {
+          "name": "Volumen",
+          "description": "Volumen final de cada altavoz. Vacío: no cambiarlo."
+        },
+        "ramp": {
+          "name": "Subida del volumen",
+          "description": "Tiempo, en segundos, para alcanzar ese volumen poco a poco. 0: de inmediato."
+        }
+      }
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "play": "Reproducir ahora",
+        "next": "Reproducir a continuación",
+        "add": "Añadir a la cola"
+      }
+    },
+    "type": {
+      "options": {
+        "playlist": "Playlist",
+        "album": "Álbum",
+        "track": "Canción",
+        "station": "Emisora",
+        "sonos_playlist": "Playlist de Sonos"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Servicios que mostrar",
+        "description": "Aquí solo aparecen los servicios compatibles vinculados en la app de Sonos.",
+        "data": {
+          "services": "Servicios"
+        }
+      }
+    },
+    "error": {
+      "choose_one": "Deja al menos un servicio."
+    },
+    "abort": {
+      "not_loaded": "La integración debe estar conectada para elegir los servicios."
+    }
+  }
+}

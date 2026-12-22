@@ -1,0 +1,102 @@
+"""Historique et favoris du compte Sonos, titre en cours et fondu enchaine."""
+
+import base64
+import json
+
+import pytest
+
+from custom_components.sonos_catalogue import player
+from custom_components.sonos_catalogue.catalogue import AMAZON
+
+from .test_services import add_speaker, ask
+
+
+def resource(object_id, service="1000", kind="PLAYLIST", name="X"):
+    return {
+        "id": {"objectId": object_id, "serviceId": service, "accountId": "1"},
+        "type": kind,
+        "name": name,
+        "images": [{"url": "https://example.com/x.jpg"}],
+    }
+
+
+async def test_recent_and_favorites(hass, sonos, ready, hass_ws_client):
+    sonos.account = {
+        "history": [
+            resource("p1"),
+            resource("p1"),
+            resource("p2", service="77"),
+            resource("x", kind="PODCAST"),
+        ],
+        "favorites": [
+            {"id": {}, "resource": resource("a1", kind="ALBUM")},
+            {"resource": {"type": "CONTAINER"}},
+        ],
+    }
+    found = (await ask(hass, hass_ws_client, "compte"))["result"]
+    assert [(x["id"], x["service"], x["image"]) for x in found["recents"]] == [
+        ("p1", AMAZON, "https://example.com/x.jpg")
+    ]
+    assert [x["type"] for x in found["favoris"]] == ["album"]
+
+
+async def test_account_lists_are_optional(hass, sonos, ready, hass_ws_client):
+    sonos.site_down = True
+    assert (await ask(hass, hass_ws_client, "compte"))["result"] == {"recents": [], "favoris": []}
+
+
+@pytest.mark.parametrize(
+    ("uri", "found"),
+    [
+        ("x-sonos-spotify:spotify%3atrack%3a6si7?sid=9&flags=8232&sn=6", ("spotify:track:6si7", 9)),
+        ("x-sonosprog-http:tr-flac%3a28.flac?sid=2&flags=8232&sn=7", ("tr-flac:28", 2)),
+        ("x-sonos-http:song%3a15.mp4?sid=204&flags=8232&sn=5", ("song:15", 204)),
+        (
+            "x-sonosapi-hls-static:catalog%3atrack%3aasin%3aB0?sid=201&flags=40&sn=2",
+            ("catalog:track:asin:B0", 201),
+        ),
+        ("x-rincon-mp3radio://https://example.com/a.mp3", None),
+        ("", None),
+    ],
+)
+def test_parse_uri(uri, found):
+    assert player.parse_uri(uri) == found
+
+
+async def test_playing(hass, sonos, ready, hass_ws_client, monkeypatch):
+    speaker = add_speaker(hass, ready)
+    fades = [False]
+
+    def crossfade(ip, wanted=None):
+        if wanted is not None:
+            fades[0] = wanted
+        return fades[0]
+
+    monkeypatch.setattr(player, "crossfade", crossfade)
+    monkeypatch.setattr(player, "parse_uri", lambda uri: ("t:track:1", 3))
+    hass.states.async_set(speaker, "playing", {"media_content_id": "x"})
+    extra = {"artistId": "ar1", "containerId": "al1", "containerName": "Album", "containerType": "ALBUM"}
+    sonos.playing = {
+        "item": {
+            "type": "ITEM_TRACK",
+            "title": "Titre",
+            "resource": {
+                "type": "TRACK",
+                "id": {"objectId": "t%3Atrack%3A1"},
+                "defaults": base64.urlsafe_b64encode(json.dumps(extra).encode()).decode().rstrip("="),
+            },
+            "customActions": [
+                {
+                    "action": "ACTION_PLAY_STATION",
+                    "resource": {"type": "PROGRAM", "id": {"objectId": "radio-track-1"}},
+                }
+            ],
+        }
+    }
+    monkeypatch.setattr(player, "service_number", lambda link: 3 if link["key"] == AMAZON else 0)
+    found = (await ask(hass, hass_ws_client, "en_cours", enceinte=speaker))["result"]
+    assert (found["titre"]["artiste_id"], found["titre"]["album_id"]) == ("ar1", "al1")
+    assert (found["radio"]["id"], found["service"], found["fondu"]) == ("radio-track-1", AMAZON, False)
+    answer = await ask(hass, hass_ws_client, "fondu", enceinte=speaker, actif=True)
+    assert answer["result"] == {"fondu": True}
+    assert fades == [True]

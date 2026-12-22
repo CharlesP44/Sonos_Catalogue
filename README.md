@@ -1,0 +1,290 @@
+# <img src="custom_components/sonos_catalogue/brand/icon.png" alt="Sonos Catalogue" width="28" height="28"/> Sonos Catalogue - Home Assistant Integration
+
+Unofficial integration that brings the music catalogues linked to your Sonos system into Home Assistant, with a real music player for your dashboards.
+
+Browse your playlists, search for a track or a station and play it on your speakers without leaving Home Assistant.
+
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/CharlesP44) [![Version](https://img.shields.io/github/v/release/CharlesP44/Sonos_Catalogue)](https://github.com/CharlesP44/Sonos_Catalogue/releases) [![Downloads](https://img.shields.io/github/downloads/CharlesP44/Sonos_Catalogue/total?label=downloads)](https://github.com/CharlesP44/Sonos_Catalogue/releases) [![HACS Validation](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hacs.yml/badge.svg)](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hacs.yml) [![HassFest Validation](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hassfest.yml/badge.svg)](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hassfest.yml)
+
+![Sonos Catalogue Player, Glassy theme](images/player-glassy.png)
+
+## 💡 Why this integration?
+
+I use Sonos speakers at home, and I could not add Amazon Music to Music Assistant. So I decided to build my own solution, at first only for personal use.
+
+It then grew beyond that first need: the main music services are now supported (**Amazon Music, Apple Music, Spotify, Deezer and TuneIn**, along with Sonos Radio), and I am sharing it with everyone who has Sonos speakers and Home Assistant.
+
+## ✨ What you can do
+
+**Browse and search**
+
+-   Open the playlists, albums, artists and stations of each music service.
+-   Search for a track, an album, an artist, a playlist or a radio station.
+-   Pin your favourites to the home page and find what you played recently, on every service.
+-   From the current track, go to its artist or album, or start its radio.
+
+**Play**
+
+-   Save presets: music, rooms and volume together, started in one tap.
+-   Play now, play next or add to the queue; shuffle, or start at a given track.
+-   Send a whole playlist or album to the speaker at once, so it starts quickly.
+-   See the queue with its artwork, drag tracks to reorder them, remove some, or save it all as a Sonos playlist.
+-   Turn crossfade on or off.
+-   Set a sleep timer from 15 minutes to 2 hours.
+
+**Control your speakers**
+
+-   Play and pause, skip, seek, shuffle and repeat.
+-   Set the volume of each speaker, or of the group.
+-   Adjust the sound of each speaker: bass, treble, balance, loudness and, on home theatre speakers, night sound and speech enhancement.
+-   Group and ungroup speakers, and save your groups to use them again in one tap.
+
+**Automate**
+
+-   Play music at a set time, or the first time someone enters a room, with a volume that rises gently. These are ordinary Home Assistant automations, created from the player.
+-   Use the actions in your own automations and scripts.
+
+**Make it yours**
+
+-   Three themes: Classic, Sonos (both light or dark, like Home Assistant) and Glassy.
+-   Four languages: English, French, Spanish and Italian. The cards follow the language of each Home Assistant user.
+-   Made for phones, tablets and wall panels as well as computers.
+
+| Automatic music | Search |
+| :---: | :---: |
+| ![Automatic music page](images/automatic.png) | ![Search page](images/search.png) |
+| **Now playing and queue** | **Speaker groups** |
+| ![Now playing page with the queue](images/player-classic.png) | ![Choosing the speakers](images/speakers.png) |
+| **Sonos theme** | **Options of the current track** |
+| ![Player with the Sonos theme](images/player-sonos.png) | ![Options of the current track](images/track-options.png) |
+
+### Music services
+
+| Service | Your library | Search | Playback |
+| :--- | :---: | :---: | :---: |
+| **Amazon Music** | ✅ | ✅ | ✅ |
+| **Apple Music** | ✅ | ✅ | ✅ |
+| **Spotify** | ✅ | ✅ | ✅ |
+| **Deezer** | ✅ | ✅ | ✅ |
+| **Sonos Radio** | – | ✅ | ✅ |
+| **TuneIn** | – | ✅ | ✅ |
+
+Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. Other services are not supported. TuneIn shows live radio stations only, not podcasts or genre folders.
+
+---
+
+## 🛠️ Installation
+
+<!-- ha-marketplace:exclude-start -->
+**Requirements**
+
+-   Home Assistant **2026.12** or later.
+-   The official [Sonos](https://www.home-assistant.io/integrations/sonos/) integration, already set up.
+-   A Sonos account **without two-factor authentication** (it is not supported).
+
+### From the Marketplace
+
+Since Home Assistant 2026.11, the built-in Marketplace (`Settings > Marketplace`) replaces HACS.
+
+[![Open in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=CharlesP44&repository=Sonos_Catalogue&category=integration)
+
+1.  Click the button above. If the repository is not in the catalogue yet, add it with its address: `https://github.com/CharlesP44/Sonos_Catalogue`.
+2.  Click `Install`, then restart Home Assistant if it asks you to.
+3.  In `Settings > Devices & services`, add `Sonos Catalogue` and enter your Sonos account.
+<!-- ha-marketplace:exclude-end -->
+
+### ⚙️ Options
+
+In `Settings > Devices & services > Sonos Catalogue > Configure`, clear the services you do not want to see.
+
+## 🎵 The cards
+
+Five cards are included. They load by themselves: there is no resource to declare. In your dashboard, choose `Add card`, then search for `Sonos Catalogue`.
+
+| Card | Type | Best for |
+| :--- | :--- | :--- |
+| **Sonos Catalogue Player** | `custom:sonos-catalogue-player` | A whole page: the complete music player. |
+| **Sonos Catalogue Player Mini** | `custom:sonos-catalogue-mini` | A small spot in any dashboard. |
+| **Sonos Catalogue System** | `custom:sonos-catalogue-system` | Every room at a glance: music, volume and groups. |
+| **Sonos Catalogue Bar** | `custom:sonos-catalogue-bar` | A slim playback bar, at the top or bottom of a page. |
+| **Sonos Catalogue** | `custom:sonos-catalogue-card` | Browsing and starting music, in a regular card. |
+
+All of them work without any option: they then show all your Sonos speakers.
+
+### Sonos Catalogue Player
+
+Everything is here: home page, search, now playing, queue, speaker groups, sleep timer and automatic music. Use it in a **Panel** view, so that it fills the whole page.
+
+```yaml
+type: custom:sonos-catalogue-player
+speakers:
+  - entity: media_player.living_room
+    name: Living room
+  - entity: media_player.kitchen
+    name: Kitchen
+groups:
+  - name: Downstairs
+    speakers:
+      - entity: media_player.living_room
+        volume: 25
+      - entity: media_player.kitchen
+        volume: 20
+```
+
+| Option | Default | Purpose |
+| :--- | :--- | :--- |
+| `speakers` | All | Speakers to show, each with an optional name. |
+| `theme` | User's choice | `classic`, `glassy` or `sonos`. Without this option, the theme is chosen in the player. |
+| `title` | Your sound system | Title of the home page. |
+| `groups` | None | Ready-made groups: `name`, then `speakers` (with `entity` and `volume`). |
+| `animated_background` | `true` | Animated background based on the artwork. |
+
+Only Home Assistant administrators can create schedules on the automatic music page.
+
+### Sonos Catalogue Player Mini
+
+<img src="images/mini-player.png" alt="Sonos Catalogue Player Mini" width="300"/>
+
+Artwork, playback, volume, choice of speakers and of music, in a compact card. It can also open the full player.
+
+```yaml
+type: custom:sonos-catalogue-mini
+link: /my-dashboard/player
+speakers:
+  - entity: media_player.living_room
+    name: Living room
+```
+
+| Option | Default | Purpose |
+| :--- | :--- | :--- |
+| `link` | None | View of the full player, opened by the button at the top left. |
+| `theme` | `glassy` | `classic`, `glassy` or `sonos`. |
+| `height` | Automatic | Fixed height, in pixels. |
+| `start` | Last used | Speaker selected when the card opens. |
+| `speakers`, `groups` | | Same as the full player. |
+
+### Sonos Catalogue System
+
+<img src="images/system-card.png" alt="Sonos Catalogue System card" width="640"/>
+
+One tile per room or group: what is playing, play and pause, volume. The speaker button adds or removes rooms and sets the volume of each one.
+
+```yaml
+type: custom:sonos-catalogue-system
+link: /my-dashboard/player
+```
+
+### Sonos Catalogue Bar
+
+<img src="images/playback-bar.png" alt="Sonos Catalogue Bar" width="820"/>
+
+Playback in a single strip, colored after the artwork. It takes two rows on a narrow screen.
+
+```yaml
+type: custom:sonos-catalogue-bar
+link: /my-dashboard/player
+```
+
+Options of these two cards:
+
+| Option | Default | Purpose |
+| :--- | :--- | :--- |
+| `link` | None | View of the full player, opened by tapping the room or the track. |
+| `theme` | `sonos` | `classic`, `glassy` or `sonos`. |
+| `title` | Your sound system | Title of the System card. Leave it empty (`""`) to hide it. |
+| `start` | Last used | Speaker selected when the card opens. |
+| `speakers` | All | Speakers to show, each with an optional name. |
+
+### Sonos Catalogue
+
+<img src="images/catalogue-card.png" alt="Sonos Catalogue card" width="420"/>
+
+Choose the speakers, browse or search, and play. This card uses the colors of your Home Assistant theme.
+
+```yaml
+type: custom:sonos-catalogue-card
+speakers:
+  - entity: media_player.living_room
+    name: Living room
+```
+
+| Option | Default | Purpose |
+| :--- | :--- | :--- |
+| `speakers` | All | Speakers to show, each with an optional name. |
+
+## 🧰 Actions
+
+| Action | Purpose |
+| :--- | :--- |
+| `sonos_catalogue.play_playlist` | Plays one of your Amazon Music playlists, by name. |
+| `sonos_catalogue.play_station` | Finds a Sonos Radio or TuneIn station by name and plays it. |
+| `sonos_catalogue.play` | Plays one specific item (used by automatic music). |
+
+`volume` (in %) and `ramp` (in seconds) are optional everywhere. The ramp stops if someone changes the volume.
+
+```yaml
+action: sonos_catalogue.play_playlist
+data:
+  entity_id: media_player.kitchen
+  playlist: Jazz Classics
+  shuffle: true
+  volume: 20
+  ramp: 300
+```
+
+```yaml
+action: sonos_catalogue.play_station
+data:
+  entity_id:
+    - media_player.living_room
+    - media_player.kitchen
+  station: Jazz
+  volume: 15
+```
+
+Several speakers in `entity_id` are grouped automatically.
+
+## 📊 Entities
+
+| Entity | Purpose |
+| :--- | :--- |
+| **Connection** | Whether the Sonos account is connected, with the last check, the last error and the version. |
+| **Session end** | When the current session expires. It is renewed automatically. |
+| **Playlists** | Number of Amazon Music playlists, with their list as an attribute. |
+| **Test connection** (button) | Signs in again to check the account. |
+
+## 🔒 Stored data
+
+The integration keeps the email address and password of the Sonos account in the Home Assistant configuration (`/config/.storage`, not encrypted), so that it can sign in again when the session expires. Protect access to that folder and to your backups. The credentials are only sent to Sonos.
+
+## ⚠️ Good to know
+
+-   The catalogue comes from the play.sonos.com website, which has no documented public interface for this use. **A change at Sonos can break the integration** until an update is released.
+-   Service logos and artwork are loaded from the servers of Sonos and of the music services.
+-   Playback is controlled directly on your speakers, over your local network.
+
+---
+
+### 👨‍💻 Contributing and support
+
+🧑‍💻 Author: @CharlesP44
+
+This integration is a personal project maintained in my free time. If you find a bug or have a suggestion, please **[open an issue on GitHub](https://github.com/CharlesP44/Sonos_Catalogue/issues/new/choose)**. Translation fixes are welcome too.
+
+---
+
+## ☕ Support
+
+If you enjoy this integration and want to support its development, you can sponsor me on GitHub (the "Sponsor" button at the top of the repository page). Your support is greatly appreciated.
+
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/CharlesP44)
+
+Thank you! 🙏
+
+---
+
+## 📄 License
+
+This project is released under the MIT license. See the [LICENSE](LICENSE) file for details.
+
+**Disclaimer:** this integration is not affiliated with, maintained by or sponsored by Sonos, Amazon, Apple, Spotify, Deezer or TuneIn. All names and trademarks belong to their respective owners.

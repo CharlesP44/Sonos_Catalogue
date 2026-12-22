@@ -1,0 +1,52 @@
+name: "🐛 Bug Report"
+description: "Report a bug"
+title: "[BUG] "
+labels: ["bug"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste your Sonos password or cookies.
+
+  - type: input
+    id: version
+    attributes:
+      label: "Sonos Catalogue version"
+      description: "The version attribute of the connection sensor."
+    validations:
+      required: true
+
+  - type: input
+    id: ha
+    attributes:
+      label: "Home Assistant version"
+      description: "Example: 2026.12.3"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: services
+    attributes:
+      label: "Services involved"
+      options:
+        - label: Amazon Music
+        - label: Apple Music
+        - label: Spotify
+        - label: Deezer
+        - label: Sonos Radio
+        - label: TuneIn
+
+  - type: textarea
+    id: description
+    attributes:
+      label: "Problem"
+      description: "What you did, what you expected, what happened."
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Logs"
+      description: "Settings > System > Logs, filter sonos_catalogue."

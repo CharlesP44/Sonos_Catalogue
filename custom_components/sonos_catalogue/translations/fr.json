@@ -1,0 +1,250 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Compte Sonos",
+        "description": "Saisissez votre compte Sonos une seule fois, pour toute la maison. Il reste dans Home Assistant et ne sert qu'à se connecter à Sonos.",
+        "data": {
+          "email": "Adresse e-mail Sonos",
+          "password": "Mot de passe Sonos"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Mot de passe Sonos",
+        "description": "Sonos a refusé la connexion de {email}. Saisissez le mot de passe actuel.",
+        "data": {
+          "password": "Mot de passe Sonos"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Sonos a refusé la connexion. Vérifiez l'adresse et le mot de passe. La double authentification n'est pas prise en charge.",
+      "cannot_connect": "Sonos est injoignable, ou sa page de connexion a changé. Le journal donne le détail.",
+      "no_service": "Connexion réussie, mais aucun service pris en charge n'est lié à votre système Sonos."
+    },
+    "abort": {
+      "single_instance_allowed": "Déjà configuré.",
+      "reauth_successful": "Mot de passe mis à jour."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "connexion": {
+        "name": "Connexion",
+        "state": {
+          "connecte": "Connecté",
+          "erreur": "Erreur"
+        },
+        "state_attributes": {
+          "premiere_connexion": {
+            "name": "Première connexion"
+          },
+          "derniere_connexion": {
+            "name": "Dernière connexion"
+          },
+          "dernier_controle": {
+            "name": "Dernier contrôle"
+          },
+          "controles_reussis": {
+            "name": "Contrôles réussis"
+          },
+          "reconnexions": {
+            "name": "Reconnexions"
+          },
+          "test_connexion": {
+            "name": "Test de connexion"
+          },
+          "derniere_erreur": {
+            "name": "Dernière erreur"
+          },
+          "version": {
+            "name": "Version"
+          }
+        }
+      },
+      "fin_session": {
+        "name": "Fin de session"
+      },
+      "playlists": {
+        "name": "Playlists"
+      }
+    },
+    "button": {
+      "tester_connexion": {
+        "name": "Tester la connexion"
+      }
+    }
+  },
+  "exceptions": {
+    "not_connected": {
+      "message": "Sonos Catalogue n'est pas connecté."
+    },
+    "service_not_enabled": {
+      "message": "Ce service n'est pas disponible dans Sonos Catalogue."
+    },
+    "nothing_to_play": {
+      "message": "Il n'y a aucun titre à lire ici."
+    },
+    "playlist_gone": {
+      "message": "Cette playlist Sonos n'existe plus."
+    },
+    "speaker_refused": {
+      "message": "L'enceinte a refusé la commande ({error})."
+    },
+    "not_started": {
+      "message": "L'enceinte a reçu la musique, mais la lecture n'a pas démarré."
+    },
+    "unknown_speaker": {
+      "message": "Enceinte Sonos inconnue : {speakers}"
+    },
+    "catalogue_unavailable": {
+      "message": "Le catalogue Sonos est indisponible : {error}"
+    },
+    "speaker_silent": {
+      "message": "L'enceinte n'a pas répondu ({error})."
+    },
+    "queue_changed": {
+      "message": "La file a changé entre-temps, réessayez."
+    },
+    "playlist_not_found": {
+      "message": "Playlist introuvable : {name}"
+    },
+    "station_not_found": {
+      "message": "Station introuvable : {name}"
+    },
+    "login_failed": {
+      "message": "Connexion à Sonos impossible : {error}"
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Lire une musique du catalogue",
+      "description": "Lance un élément précis. Utilisé par les programmations du lecteur.",
+      "fields": {
+        "entity_id": {
+          "name": "Enceintes",
+          "description": "Plusieurs enceintes sont groupées automatiquement."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Genre d'élément."
+        },
+        "id": {
+          "name": "Identifiant",
+          "description": "Identifiant de l'élément dans son service."
+        },
+        "service": {
+          "name": "Service",
+          "description": "Identifiant du service de musique."
+        },
+        "title": {
+          "name": "Titre",
+          "description": "Nom affiché."
+        },
+        "image": {
+          "name": "Pochette",
+          "description": "Adresse de l'image."
+        },
+        "shuffle": {
+          "name": "Aléatoire",
+          "description": "Mélanger les titres."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Volume final de chaque enceinte. Vide : ne pas y toucher."
+        },
+        "ramp": {
+          "name": "Montée du volume",
+          "description": "Durée, en secondes, pour atteindre ce volume en douceur. 0 : tout de suite."
+        }
+      }
+    },
+    "play_playlist": {
+      "name": "Lire une playlist Amazon Music",
+      "description": "Lance une de vos playlists sur une ou plusieurs enceintes Sonos.",
+      "fields": {
+        "entity_id": {
+          "name": "Enceintes",
+          "description": "Plusieurs enceintes sont groupées automatiquement."
+        },
+        "playlist": {
+          "name": "Playlist",
+          "description": "Nom exact, comme dans Amazon Music."
+        },
+        "shuffle": {
+          "name": "Aléatoire",
+          "description": "Mélanger les titres."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "Remplacer la file d'attente, lire ensuite ou ajouter à la fin."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Volume final de chaque enceinte. Vide : ne pas y toucher."
+        },
+        "ramp": {
+          "name": "Montée du volume",
+          "description": "Durée, en secondes, pour atteindre ce volume en douceur. 0 : tout de suite."
+        }
+      }
+    },
+    "play_station": {
+      "name": "Lire une station de radio",
+      "description": "Cherche une station par son nom et la lance.",
+      "fields": {
+        "entity_id": {
+          "name": "Enceintes",
+          "description": "Plusieurs enceintes sont groupées automatiquement."
+        },
+        "station": {
+          "name": "Station",
+          "description": "Nom de la station, par exemple Jingle Bell Pop."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Volume final de chaque enceinte. Vide : ne pas y toucher."
+        },
+        "ramp": {
+          "name": "Montée du volume",
+          "description": "Durée, en secondes, pour atteindre ce volume en douceur. 0 : tout de suite."
+        }
+      }
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "play": "Lire maintenant",
+        "next": "Lire ensuite",
+        "add": "Ajouter à la file"
+      }
+    },
+    "type": {
+      "options": {
+        "playlist": "Playlist",
+        "album": "Album",
+        "track": "Titre",
+        "station": "Station",
+        "sonos_playlist": "Playlist Sonos"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Services à afficher",
+        "description": "Seuls les services pris en charge et liés dans l'app Sonos apparaissent ici.",
+        "data": {
+          "services": "Services"
+        }
+      }
+    },
+    "error": {
+      "choose_one": "Gardez au moins un service."
+    },
+    "abort": {
+      "not_loaded": "L'intégration doit être connectée pour choisir les services."
+    }
+  }
+}

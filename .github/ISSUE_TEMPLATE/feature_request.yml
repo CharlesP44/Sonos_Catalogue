@@ -1,0 +1,31 @@
+name: "✨ Feature Request"
+description: "Suggest a new feature"
+title: "[FEATURE] "
+labels: ["enhancement"]
+
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: "Feature"
+      description: "What you would like to do, and why."
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: services
+    attributes:
+      label: "Services involved"
+      options:
+        - label: Amazon Music
+        - label: Apple Music
+        - label: Spotify
+        - label: Deezer
+        - label: Sonos Radio
+        - label: TuneIn
+
+  - type: textarea
+    id: more
+    attributes:
+      label: "Additional information"
+      description: "Screenshots, examples."
