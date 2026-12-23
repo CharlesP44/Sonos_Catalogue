@@ -4,6 +4,10 @@
   "after_dependencies": [
     "sonos"
   ],
+  "categories": [
+    "media_entertainment.music_radio_services",
+    "media_entertainment.speakers_audio"
+  ],
   "codeowners": [
     "@CharlesP44"
   ],
