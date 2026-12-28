@@ -170,3 +170,17 @@ def test_queue_of_another_app(monkeypatch, uri, elsewhere):
     found = player.read_queue("192.0.2.1", 0, 5)
     assert found.get("ailleurs", False) is elsewhere
     assert [t["titre"] for t in found["titres"]] == ([] if elsewhere else ["As"])
+
+
+@pytest.mark.parametrize(
+    ("actions", "possible"),
+    [(["Set", "Stop", "Pause", "Play", "SeekTime", "Next"], True), (["Set", "Pause", "SeekTrackNr"], False)],
+)
+async def test_moving_within_a_track(hass, sonos, ready, hass_ws_client, monkeypatch, actions, possible):
+    """Alexa's music cannot be moved: the card must be able to say so."""
+    speaker = add_speaker(hass, ready)
+    leader = FakeLeader()
+    leader.available_actions = actions
+    monkeypatch.setattr(player, "connect", lambda ips: [leader])
+    answer = await ask(hass, hass_ws_client, "avance", enceinte=speaker)
+    assert answer["result"] == {"possible": possible}

@@ -12,6 +12,8 @@
 
 ### Fixed
 
+- **Updated cards**: browsers and the mobile app load the new cards right after an update, without clearing their cache.
+- **Moving within a track**: when the speaker does not allow it, for example with music started by Alexa, a message says so.
 - **Music started by Alexa**: when the speaker gives no title, the cards show the source, for example Alexa, and play and pause work, instead of "Nothing playing". The queue no longer shows older tracks that are not the ones playing.
 - **No speaker found**: the cards now say so, and that the Sonos integration must be set up first, instead of staying empty.
 - **Empty playlists**: some shared Amazon Music playlists reach Sonos without any track. The integration now plays another copy with the same name, if there is one.

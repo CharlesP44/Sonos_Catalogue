@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .const import CARDS, DOMAIN, STORAGE_KEY, STORAGE_VERSION, TEXTS, VERSION
+from .const import CARDS, DOMAIN, STORAGE_KEY, STORAGE_VERSION, TEXTS
 from .coordinator import SonosCatalogueCoordinator, SonosCatalogueEntry, new_session
 
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR]
@@ -26,18 +27,25 @@ def get_store(hass: HomeAssistant) -> Store[dict[str, Any]]:
     return Store(hass, STORAGE_VERSION, STORAGE_KEY, private=True)
 
 
+def _fingerprint(files: list[Path]) -> str:
+    """Empreinte des cartes : elle change des qu'un fichier change (appel bloquant)."""
+    return sha256(b"".join(file.read_bytes() for file in files)).hexdigest()[:12]
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Declarer les cartes, ses commandes et l'action."""
     # Importes ici pour eviter un import circulaire.
     from .actions import async_register  # noqa: PLC0415
     from .report import ReportView  # noqa: PLC0415
 
-    folder = Path(__file__).parent / "frontend"
+    files = [Path(__file__).parent / "frontend" / name for name in (*CARDS, TEXTS)]
+    # Le navigateur garde les cartes un mois : une adresse par contenu lui fait prendre les nouvelles.
+    base = f"/{DOMAIN}/{await hass.async_add_executor_job(_fingerprint, files)}"
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(f"/{DOMAIN}/{name}", str(folder / name), True) for name in (*CARDS, TEXTS)]
+        [StaticPathConfig(f"{base}/{file.name}", str(file), True) for file in files]
     )
     for name in CARDS:
-        add_extra_js_url(hass, f"/{DOMAIN}/{name}?v={VERSION}")
+        add_extra_js_url(hass, f"{base}/{name}")
     async_register(hass)
     hass.http.register_view(ReportView())
     return True

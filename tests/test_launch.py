@@ -14,7 +14,7 @@ from soco.exceptions import SoCoUPnPException
 from custom_components.sonos_catalogue import player
 from custom_components.sonos_catalogue.actions import LAUNCHER, Launcher
 from custom_components.sonos_catalogue.catalogue import APPLE, RADIO, Catalogue
-from custom_components.sonos_catalogue.const import DOMAIN, VERSION
+from custom_components.sonos_catalogue.const import DOMAIN
 from custom_components.sonos_catalogue.logos import LOGOS, fetch_logos
 
 from .test_services import add_speaker, ask
@@ -304,7 +304,7 @@ def test_card_texts():
             assert sorted(re.findall(r"\{\w+\}", key)) == sorted(re.findall(r"\{\w+\}", value)), key
     for name in ("sonos-catalogue-card.js", "sonos-catalogue-lecteur.js"):
         card = (FOLDER / "frontend" / name).read_text(encoding="utf-8")
-        assert f"sonos-catalogue-i18n.js?v={VERSION}" in card
+        assert 'from "./sonos-catalogue-i18n.js";' in card  # meme dossier, donc meme empreinte
         used = {json.loads(f'"{t}"') for t in re.findall(r'\btr\("((?:[^"\\]|\\.)*)"', card)}
         assert used <= known["fr"].keys()
 

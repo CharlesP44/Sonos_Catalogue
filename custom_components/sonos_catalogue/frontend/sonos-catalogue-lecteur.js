@@ -1,4 +1,4 @@
-import { expliquer, langue, logo, nombre, parler, pourcent, reglages, tr } from "./sonos-catalogue-i18n.js?v=1.4.0";
+import { expliquer, langue, logo, nombre, parler, pourcent, reglages, tr } from "./sonos-catalogue-i18n.js";
 /* Sonos Catalogue : lecteur plein ecran pour Home Assistant.
    Utilise les commandes sonos_catalogue/* pour le catalogue et les actions
    media_player / sonos de Home Assistant pour le reste. */
@@ -685,11 +685,18 @@ class SonosCatalogueLecteur extends HTMLElement {
     ];
   }
 
+  /* Home Assistant ne dit rien quand l'enceinte refuse : le lui demander avant. */
+  async _avancer(position) {
+    let possible = true;
+    try { ({ possible } = await this._ws("avance", { enceinte: this._chef() })); } catch (_) { /* essayer quand meme */ }
+    return possible ? this._media("media_seek", { seek_position: position }) : this._dire(tr("You cannot move within this music: it was started by Alexa or another app."), true);
+  }
+
   _creerAvance(classe = "") {
     const pos = el("input", {
       type: "range", min: 0, max: 1, value: 0, step: 1, "aria-label": tr("Position in the track"),
       oninput: () => { this._cherchePos = true; this._regler(pos, +pos.value); this._refs.ecoule.forEach((n) => { n.textContent = temps(pos.value); }); },
-      onchange: async () => { await this._media("media_seek", { seek_position: +pos.value }); setTimeout(() => { this._cherchePos = false; this._temps(); }, 700); },
+      onchange: async () => { await this._avancer(+pos.value); setTimeout(() => { this._cherchePos = false; this._temps(); }, 700); },
     });
     const a = el("time"), d = el("time");
     this._refs.pos.push(pos); this._refs.ecoule.push(a); this._refs.duree.push(d);

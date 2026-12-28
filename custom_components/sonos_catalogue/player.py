@@ -449,6 +449,11 @@ def crossfade(ip: str, wanted: bool | None = None) -> bool | None:
     return bool(leader.cross_fade)
 
 
+def can_seek(ip: str) -> bool:
+    """L'enceinte accepte-t-elle d'avancer dans le titre en cours (appel bloquant) ?"""
+    return "SeekTime" in connect([ip])[0].group.coordinator.available_actions
+
+
 def move_track(ip: str, source: int, target: int, title: str) -> bool:
     """Deplacer un titre (positions a partir de 0). False si la file a change."""
     coordinator = connect([ip])[0].group.coordinator

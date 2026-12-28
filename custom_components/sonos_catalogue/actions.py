@@ -560,6 +560,10 @@ async def _ws_crossfade(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, A
     return {"fondu": fade}
 
 
+async def _ws_seekable(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
+    return {"possible": await _ask(hass, player.can_seek, _ip(hass, msg["enceinte"]))}
+
+
 async def _ws_discover(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
     coordinator = _coordinator(hass)
     catalogue = _catalogue(coordinator, msg.get("service"))
@@ -699,6 +703,7 @@ def async_register(hass: HomeAssistant) -> None:
         ("playlists_sonos", _ws_sonos_playlists, {}),
         ("compte", _ws_account, {}),
         ("en_cours", _ws_playing, {vol.Required("enceinte"): cv.entity_id}),
+        ("avance", _ws_seekable, {vol.Required("enceinte"): cv.entity_id}),
         ("fondu", _ws_crossfade, {vol.Required("enceinte"): cv.entity_id, vol.Required("actif"): bool}),
         (
             "file",

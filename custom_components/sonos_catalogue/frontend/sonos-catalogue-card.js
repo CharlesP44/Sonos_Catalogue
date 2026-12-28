@@ -1,4 +1,4 @@
-import { expliquer, logo, nombre, parler, reglages, tr } from "./sonos-catalogue-i18n.js?v=1.4.0";
+import { expliquer, logo, nombre, parler, reglages, tr } from "./sonos-catalogue-i18n.js";
 /* Sonos Catalogue : tes services Sonos dans Home Assistant */
 const CLE = "sonos-catalogue-enceintes";
 const CLE_SERVICE = "sonos-catalogue-service";
