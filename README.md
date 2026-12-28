@@ -4,7 +4,7 @@ Unofficial integration that brings the music catalogues linked to your Sonos sys
 
 Browse your playlists, search for a track or a station and play it on your speakers without leaving Home Assistant.
 
-[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/CharlesP44) [![Version](https://img.shields.io/github/v/release/CharlesP44/Sonos_Catalogue)](https://github.com/CharlesP44/Sonos_Catalogue/releases) [![Downloads](https://img.shields.io/github/downloads/CharlesP44/Sonos_Catalogue/total?label=downloads)](https://github.com/CharlesP44/Sonos_Catalogue/releases) [![HACS Validation](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hacs.yml/badge.svg)](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hacs.yml) [![HassFest Validation](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hassfest.yml/badge.svg)](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hassfest.yml)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/CharlesP44) [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/CharlesP44) [![Version](https://img.shields.io/github/v/release/CharlesP44/Sonos_Catalogue)](https://github.com/CharlesP44/Sonos_Catalogue/releases) [![Downloads](https://img.shields.io/github/downloads/CharlesP44/Sonos_Catalogue/total?label=downloads)](https://github.com/CharlesP44/Sonos_Catalogue/releases) [![HACS Validation](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hacs.yml/badge.svg)](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hacs.yml) [![HassFest Validation](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hassfest.yml/badge.svg)](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hassfest.yml)
 
 ![Sonos Catalogue Player, Glassy theme](images/player-glassy.png)
 
@@ -306,9 +306,10 @@ This integration is a personal project maintained in my free time. If you find a
 
 ## ☕ Support
 
-If you enjoy this integration and want to support its development, you can sponsor me on GitHub (the "Sponsor" button at the top of the repository page). Your support is greatly appreciated.
+I develop this integration in my free time. If you find it useful, you can support me:
 
-[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/CharlesP44)
+- [Ko-fi](https://ko-fi.com/CharlesP44): no GitHub account needed
+- [GitHub Sponsors](https://github.com/sponsors/CharlesP44): with a GitHub account
 
 Thank you! 🙏
 
