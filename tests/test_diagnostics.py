@@ -168,3 +168,70 @@ def test_strange_values():
     }
     assert shape({"objectId": "s24939"}) == {"objectId": "id: s#"}
     assert shape({"objectId": "tr-flac:28"}) == {"objectId": "id: tr-flac:#"}
+
+
+def folder(identifier):
+    return {
+        "type": "ITEM_AUDIO",
+        "title": "Marie",
+        "resource": {"type": "CONTAINER", "id": {"objectId": identifier}},
+    }
+
+
+async def open_unknown(hass, hass_client, hass_client_no_auth, sonos, ready, pages):
+    """Un service inconnu dont l'accueil ne contient que des dossiers."""
+    asked = private_site(sonos)
+    site = sonos.get
+
+    async def get(path):
+        for name, page in pages.items():
+            if "/services/76807/" in path and f"/containers/{name}" in path:
+                asked.append(path)
+                return page
+        return await site(path)
+
+    sonos.get = get
+    found = await download(hass_client, hass_client_no_auth, ready)
+    assert [p for p in PRIVATE if p in json.dumps(found, ensure_ascii=False)] == []
+    known, unknown = found["answers"]["systems"][0]["services"]
+    assert "folders" not in known["answers"]
+    return unknown["answers"]["folders"], asked
+
+
+async def test_folders_opened_down_to_a_station(hass, hass_client, hass_client_no_auth, sonos, ready):
+    """Comme Calm Radio : des genres, puis des stations."""
+    station = {"type": "STREAM", "name": "Marie", "id": {"objectId": "channel:12"}}
+    folders, asked = await open_unknown(
+        hass, hass_client, hass_client_no_auth, sonos, ready,
+        {
+            "root/browse": {"sections": {"items": [{"items": [folder("genre%3A1"), folder("genre%3A2")]}]}},
+            "genre%3A1/resources": {"items": [folder("genre:3")]},
+            "genre%3A3/resources": {"items": []},
+            "genre%3A3/browse": {"sections": {"items": [{"items": [station]}]}},
+        },
+    )  # fmt: skip
+    assert [(f["id"], f["level"]) for f in folders] == [("id: genre:#", 1), ("id: genre:#", 2)]
+    assert "browse" not in folders[0]
+    shown = folders[1]["browse"]["structure"]["sections"]["items"]["items"][0]["items"]["items"]
+    assert shown == [{"type": "STREAM", "name": "text", "id": {"objectId": "id: channel:#"}}]
+    assert not [path for path in asked if "genre%3A2" in path]
+
+
+async def test_folders_without_end(hass, hass_client, hass_client_no_auth, sonos, ready):
+    """Rien a lancer nulle part : s'arreter."""
+    many = {"items": [folder(f"genre:{n}") for n in range(30)]}
+    folders, _ = await open_unknown(
+        hass, hass_client, hass_client_no_auth, sonos, ready, {"root/browse": many, "genre": many}
+    )
+    assert len(folders) == 6
+    assert max(f["level"] for f in folders) == 3
+
+
+def test_error_codes():
+    for code in ("ERROR_NOT_SUPPORTED", "Client.ServiceUnknownError", "404", 500):
+        assert shape({"errorCode": code}) == {"errorCode": code}
+    assert shape({"errorCode": "refused for Marie", "reason": "Marie"}) == {
+        "errorCode": "text",
+        "reason": "text",
+    }
+    assert shape({"errorCode": 987654321}) == {"errorCode": "int"}

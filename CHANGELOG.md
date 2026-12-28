@@ -5,7 +5,7 @@
 ### New
 
 - **Your password no longer has to be stored.** Turn off **Keep the password** when you add the integration, or later with `Reconfigure`. The session keeps renewing itself, and Home Assistant asks for the password again only if the session ends.
-- **Diagnostics**: `Configure > Diagnostics file` gives a file, limited to this integration, that lists the linked services, supported or not, and the structure of the answers from Sonos. Credentials, session, account identifiers, names and titles are left out. The models of your speakers are included, without their names.
+- **Diagnostics**: `Configure > Diagnostics file` gives a file, limited to this integration, that lists the linked services, supported or not, and the structure of the answers from Sonos. For a service that is not supported, it also opens a few folders, down to something that can be played. Credentials, session, account identifiers, names and titles are left out. The models of your speakers are included, without their names.
 - **Music service requests**: a dedicated form on GitHub explains how to ask for a service that is not supported yet.
 - **Play any playlist by name**: the `play_playlist` action now works with Apple Music, Spotify and Deezer too, and with public playlists. A new optional `service` field chooses where to look.
 - **Reconfigure**: change the Sonos password without removing the integration.

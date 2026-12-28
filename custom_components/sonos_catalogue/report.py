@@ -36,18 +36,23 @@ HIDDEN = "**HIDDEN**"
 WAIT = 20  # secondes au plus par reponse
 MAX_DEPTH = 12
 KINDS_SHOWN = 12  # formes differentes gardees par liste
+FOLDERS = 6  # dossiers ouverts au plus par service inconnu
+FOLDER_DEPTH = 3
 QUERY = "love"  # recherche neutre, identique pour tout le monde
 
 FIELD = re.compile(r"[A-Za-z$][A-Za-z_-]{0,39}(\dx\d|\d)?")
 CONSTANT = re.compile(r"[A-Z]+(_[A-Z0-9]+)*")
+ERROR_CODE = re.compile(r"[A-Z]+(_[A-Z0-9]+)*|(Client|Server)(\.[A-Za-z]+)+|\d{1,6}")
 SERVICE = re.compile(r"[a-z][a-z-]*(\.[a-z][a-z0-9-]*){1,5}")
 EMAIL = re.compile(r"[^\s@]+@[^\s@]+")
 # Champs dont la valeur est une constante de Sonos, sans rien de personnel.
 CONSTANTS = {"type", "action", "actions", "containerType", "resourceOrder"}
+# Ce qui se lance : inutile d'ouvrir d'autres dossiers une fois trouve.
+PLAYABLE = {"ALBUM", "PLAYLIST", "PROGRAM", "STREAM", "TRACK"}
 # Champs qui portent un identifiant : on garde seulement son format.
 IDENTIFIERS = {"objectId", "containerId", "artistId", "albumId"}
 WORDS = set(
-    "album albums artist artists asin catalog collection container episode favorite favorites flac flow "
+    "album albums artist artists asin catalog category channel collection container episode favorite favorites flac flow "
     "followed genre library libraryfolder libraryplaylist music playlist playlists podcast program radio "
     "related releases root show song songs sonos spotify station stations stream tag tr track tracks user "
     "artistradio trackradio".split()
@@ -135,6 +140,31 @@ async def _answers(coordinator: SonosCatalogueCoordinator, secrets: set[str]) ->
         found = await asyncio.gather(*(ask(path) for path in paths.values()))
         return {name: shown for name, (_, shown) in zip(paths, found, strict=True)}
 
+    async def open_folders(place: str, home: Any) -> list[dict[str, Any]]:
+        """Descendre dans les dossiers d'un service inconnu, jusqu'a quelque chose qui se lance."""
+        if _has_playable(home):
+            return []
+        opened: list[dict[str, Any]] = []
+        waiting = [(folder, 1) for folder in _folders(home)]
+        seen = {"root"}
+        while waiting and len(opened) < FOLDERS:
+            folder, level = waiting.pop(0)
+            if folder in seen:
+                continue
+            seen.add(folder)
+            where = f"/api/content/v2/{place}/containers/{quote(folder, safe='')}"
+            page, shown = await ask(f"{where}/resources?count=20&offset=0&muse2=true")
+            found = {"id": f"id: {_pattern(folder)}", "level": level, "resources": shown}
+            if not _items(page):
+                page, found["browse"] = await ask(f"{where}/browse?muse2=true")
+            opened.append(found)
+            if _has_playable(page):
+                break
+            if level < FOLDER_DEPTH:
+                # Le contenu de ce dossier d'abord, puis les dossiers voisins.
+                waiting = [(inside, level + 1) for inside in _folders(page)] + waiting
+        return opened
+
     async def household(item: dict[str, Any]) -> dict[str, Any]:
         identifier, owner = str(item.get("id") or ""), str(item.get("ownerLuid") or "")
         secrets.update((identifier, owner))
@@ -151,17 +181,20 @@ async def _answers(coordinator: SonosCatalogueCoordinator, secrets: set[str]) ->
             number = str(registration.get("service-id") or "")
             account = quote(str(registration.get("account-id") or ""), safe="")
             place = f"{where}/services/{quote(number, safe='')}/accounts/{account}"
+            supported = key in SUPPORTED
+            (home, home_shown), (_, search_shown) = await asyncio.gather(
+                ask(f"/api/content/v2/{place}/containers/root/browse?muse2=true"),
+                ask(f"/api/content/v1/{place}/search?query={QUERY}&count=5"),
+            )
+            answers: dict[str, Any] = {"home": home_shown, "search": search_shown}
+            if not supported:
+                answers["folders"] = await open_folders(place, home)
             return {
                 "service": key if SERVICE.fullmatch(key) else HIDDEN,
                 "service_id": int(number) if number.isdecimal() else None,
                 "speaker_service_id": service_number({"service": number}) if number.isdecimal() else None,
-                "supported": key in SUPPORTED,
-                "answers": await read(
-                    {
-                        "home": f"/api/content/v2/{place}/containers/root/browse?muse2=true",
-                        "search": f"/api/content/v1/{place}/search?query={QUERY}&count=5",
-                    }
-                ),
+                "supported": supported,
+                "answers": answers,
             }
 
         lists = f"/api/content/v1/{where}/services/{SONOS}/accounts/{quote(owner, safe='')}"
@@ -180,6 +213,39 @@ async def _answers(coordinator: SonosCatalogueCoordinator, secrets: set[str]) ->
     }
 
 
+def _items(page: Any) -> list[dict[str, Any]]:
+    """Les elements d'une page, ranges par sections ou non."""
+    if not isinstance(page, dict):
+        return []
+    sections = page.get("sections")
+    blocks = [page, *(_dicts(sections.get("items")) if isinstance(sections, dict) else [])]
+    return [item for block in blocks for item in _dicts(block.get("items"))]
+
+
+def _dicts(value: Any) -> list[dict[str, Any]]:
+    return [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
+
+
+def _resource(item: dict[str, Any]) -> dict[str, Any]:
+    inside = item.get("resource")
+    return inside if isinstance(inside, dict) else item
+
+
+def _has_playable(page: Any) -> bool:
+    return any(_resource(item).get("type") in PLAYABLE for item in _items(page))
+
+
+def _folders(page: Any) -> list[str]:
+    """Identifiants des dossiers d'une page."""
+    found = [_resource(item) for item in _items(page)]
+    ids = [
+        x["id"].get("objectId")
+        for x in found
+        if x.get("type") == "CONTAINER" and isinstance(x.get("id"), dict)
+    ]
+    return [unquote(x) for x in ids if isinstance(x, str) and x]
+
+
 def shape(value: Any, field: str = "", depth: int = 0) -> Any:
     """Forme d'une reponse : noms de champs et types, sans les valeurs."""
     if depth > MAX_DEPTH:
@@ -196,6 +262,8 @@ def shape(value: Any, field: str = "", depth: int = 0) -> Any:
         return {"count": len(value), "items": _kinds(value, field, depth)}
     if isinstance(value, str):
         return _text(value, field, depth)
+    if field == "errorCode" and type(value) is int and abs(value) < 1_000_000:
+        return value
     return type(value).__name__ if value is not None else "null"
 
 
@@ -223,6 +291,8 @@ def _text(value: str, field: str, depth: int) -> Any:
     if not value:
         return "empty text"
     if field in CONSTANTS and CONSTANT.fullmatch(value):
+        return value
+    if field == "errorCode" and ERROR_CODE.fullmatch(value):
         return value
     if field == "integration-id" and SERVICE.fullmatch(value):
         return value
