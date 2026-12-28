@@ -46,6 +46,12 @@ body:
       required: true
 
   - type: textarea
+    id: diagnostics
+    attributes:
+      label: "Diagnostics"
+      description: "Settings > Devices & services > Sonos Catalogue > Configure > Diagnostics file. Have a look at the file, then drop it here."
+
+  - type: textarea
     id: logs
     attributes:
       label: "Logs"

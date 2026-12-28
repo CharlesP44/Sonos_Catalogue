@@ -54,6 +54,11 @@ play_playlist:
       example: Dance Hits
       selector:
         text:
+    service:
+      selector:
+        select:
+          translation_key: music_service
+          options: [amazon_music, apple_music, spotify, deezer]
     shuffle:
       default: false
       selector:

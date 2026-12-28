@@ -1,0 +1,170 @@
+"""Le diagnostic ne doit rien laisser sortir de personnel."""
+
+import base64
+import json
+import re
+
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.setup import async_setup_component
+
+from custom_components.sonos_catalogue.report import FILE, HIDDEN, URL, shape
+from custom_components.sonos_catalogue.session import SonosError
+
+from .test_services import add_speaker
+
+HOUSEHOLD = "Sonos_MaisonPrivee.abc123"
+PRIVATE = (
+    "test@example.com",
+    "secret",
+    "MaisonPrivee",
+    "marie.dupont",
+    "dupont",
+    "987654321",
+    "555666777",
+    "jeton-tres-long",
+    "Playlist de Marie",
+    "Marie",
+    "6si7Zz",
+    "pochette",
+    "autre@exemple.fr",
+    "Cuisine",
+    "cuisine",
+    "192.0.2.1",
+    "RINCON",
+)
+
+
+def item(kind="PLAYLIST"):
+    inside = {
+        "containerId": "spotify:user:marie.dupont:playlist:6si7Zz",
+        "containerName": "Playlist de Marie",
+    }
+    return {
+        "type": f"ITEM_{kind}",
+        "title": "Playlist de Marie",
+        "images": {"tile1x1": "https://cdn.example.com/pochette-marie.jpg"},
+        "resource": {
+            "type": kind,
+            "id": {"objectId": "spotify%3Aplaylist%3A6si7Zz", "accountId": "987654321"},
+            "defaults": base64.urlsafe_b64encode(json.dumps(inside).encode()).decode().rstrip("="),
+        },
+        "marie.dupont": {"autre@exemple.fr": 1},
+    }
+
+
+def private_site(sonos):
+    asked = []
+
+    async def get(path):
+        asked.append(path)
+        if path.endswith("/households"):
+            return {"households": [{"id": HOUSEHOLD, "ownerLuid": "555666777", "name": "Marie"}]}
+        if path.endswith("/registrations"):
+            return [
+                {
+                    "integration-id": key,
+                    "service-id": str(256 * number + 7),
+                    "account-id": "987654321",
+                    "username": "marie.dupont",
+                }
+                for number, key in ((201, "com.amazonmusic.sonos"), (300, "com.inconnu.sonos"))
+            ]
+        if "/services/76807/" in path and "/search" in path:
+            raise SonosError("refused for marie.dupont at autre@exemple.fr")
+        if "browse" in path:
+            return {"sections": {"items": [{"title": "Marie", "items": [item(), item(), item("ALBUM")]}]}}
+        return {}
+
+    sonos.get = get
+    sonos.export = lambda: {"cookies": {"session": "jeton-tres-long"}, "fin": None}
+    return asked
+
+
+async def download(hass_client, hass_client_no_auth, entry):
+    """Suivre le vrai chemin : Configurer, Diagnostic, puis le lien, ouvert sans autre identification."""
+    client = await hass_client()
+    flow = "/api/config/config_entries/options/flow"
+    step = await (await client.post(flow, json={"handler": entry.entry_id})).json()
+    place = f"{flow}/{step['flow_id']}"
+    step = await (await client.post(place, json={"next_step_id": "diagnostics"})).json()
+    link = re.fullmatch(r'<a href="([^"]+)" target="_blank">.+</a>', step["description_placeholders"]["link"])
+    answer = await (await hass_client_no_auth()).get(link[1])
+    assert answer.status == 200
+    assert FILE in answer.headers["Content-Disposition"]
+    step = await (await client.post(place, json={})).json()
+    assert step["type"] == "create_entry"
+    return await answer.json()
+
+
+async def test_file_protected(hass, hass_client, hass_client_no_auth, hass_admin_user, ready):
+    assert (await (await hass_client_no_auth()).get(URL)).status == 401
+    client = await hass_client()
+    hass_admin_user.groups = []
+    assert (await client.get(URL)).status == 403
+
+
+async def test_only_this_integration(hass, hass_client, hass_client_no_auth, sonos, ready):
+    """Ni la liste des integrations, ni le bouton de Home Assistant qui l'ajoute."""
+    found = await download(hass_client, hass_client_no_auth, ready)
+    assert set(found) == {
+        "version", "home_assistant", "state", "password_kept", "chosen_services", "offered_services",
+        "speakers", "connected", "session_end", "history", "active_services", "answers",
+    }  # fmt: skip
+    assert await async_setup_component(hass, "diagnostics", {})
+    await hass.async_block_till_done()
+    assert (await (await hass_client()).get(f"/api/diagnostics/config_entry/{ready.entry_id}")).status == 404
+    assert ready.options == {}
+
+
+async def test_nothing_private(hass, hass_client, hass_client_no_auth, sonos, ready):
+    asked = private_site(sonos)
+    device = er.async_get(hass).async_get(add_speaker(hass, ready)).device_id
+    dr.async_get(hass).async_update_device(device, model="Era 100", sw_version="90.1")
+    ready.runtime_data.stats["derniere_erreur"] = "failed for test@example.com with jeton-tres-long"
+    found = await download(hass_client, hass_client_no_auth, ready)
+    text = json.dumps(found, ensure_ascii=False)
+    assert [p for p in PRIVATE if p in text] == []
+
+    assert found["speakers"] == [{"model": "Era 100", "software": "90.1"}]
+    services = found["answers"]["systems"][0]["services"]
+    assert [(s["service"], s["speaker_service_id"], s["supported"]) for s in services] == [
+        ("com.amazonmusic.sonos", 201, True),
+        ("com.inconnu.sonos", 300, False),
+    ]
+    assert services[1]["answers"]["search"] == {"error": f"refused for {HIDDEN} at {HIDDEN}"}
+    row = services[1]["answers"]["home"]["structure"]["sections"]["items"]["items"][0]
+    assert row["title"] == "text"
+    assert row["items"]["count"] == 3
+    playlist, album = row["items"]["items"]
+    assert (playlist["type"], album["type"]) == ("ITEM_PLAYLIST", "ITEM_ALBUM")
+    assert playlist["images"] == {"tile1x1": "url"}
+    assert playlist["resource"]["id"] == {"objectId": "id: spotify:playlist:x", "accountId": "text"}
+    assert playlist["resource"]["defaults"]["decoded"]["containerId"] == "id: spotify:user:x.x:playlist:x"
+    assert playlist[HIDDEN] == {HIDDEN: "int"}
+    assert len(asked) == len(set(asked)) == 8
+
+
+async def test_site_down(hass, hass_client, hass_client_no_auth, sonos, ready):
+    sonos.site_down = True
+    found = await download(hass_client, hass_client_no_auth, ready)
+    assert found["answers"] == {"households": {"error": "Sonos unreachable"}, "systems": []}
+
+
+async def test_not_loaded(hass, hass_client, hass_client_no_auth, sonos, entry):
+    """Le diagnostic sert surtout quand rien ne demarre."""
+    sonos.site_down = True
+    assert await async_setup_component(hass, "sonos_catalogue", {})
+    await hass.async_block_till_done()
+    found = await download(hass_client, hass_client_no_auth, entry)
+    assert found["state"] == "setup_retry"
+    assert "answers" not in found
+
+
+def test_strange_values():
+    assert shape({"type": "Marie", "integration-id": "marie dupont", "x": None}) == {
+        "type": "text",
+        "integration-id": "text",
+        "x": "null",
+    }
+    assert shape({"objectId": "s24939"}) == {"objectId": "id: s#"}
+    assert shape({"objectId": "tr-flac:28"}) == {"objectId": "id: tr-flac:#"}

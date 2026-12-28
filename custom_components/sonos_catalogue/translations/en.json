@@ -6,19 +6,38 @@
         "description": "Enter your Sonos account once, for the whole home. It stays in Home Assistant and is only used to sign in to Sonos.",
         "data": {
           "email": "Sonos email address",
-          "password": "Sonos password"
+          "password": "Sonos password",
+          "keep_password": "Keep the password"
+        },
+        "data_description": {
+          "keep_password": "On: Home Assistant signs in again by itself if the Sonos session ends. The password is then stored unencrypted in its configuration and its backups. Off: the password is not stored, and Home Assistant asks for it again if the session ends."
         }
       },
       "reauth_confirm": {
         "title": "Sonos password",
-        "description": "Sonos refused the sign-in for {email}. Enter the current password.",
+        "description": "Sonos needs you to sign in again as {email}. Enter the current password.",
         "data": {
-          "password": "Sonos password"
+          "password": "Sonos password",
+          "keep_password": "Keep the password"
+        },
+        "data_description": {
+          "keep_password": "On: Home Assistant signs in again by itself if the Sonos session ends. The password is then stored unencrypted in its configuration and its backups. Off: the password is not stored, and Home Assistant asks for it again if the session ends."
+        }
+      },
+      "reconfigure": {
+        "title": "Sonos password",
+        "description": "Enter the password for {email} to change it, or to choose whether Home Assistant keeps it.",
+        "data": {
+          "password": "Sonos password",
+          "keep_password": "Keep the password"
+        },
+        "data_description": {
+          "keep_password": "On: Home Assistant signs in again by itself if the Sonos session ends. The password is then stored unencrypted in its configuration and its backups. Off: the password is not stored, and Home Assistant asks for it again if the session ends."
         }
       }
     },
     "error": {
-      "invalid_auth": "Sonos refused the sign-in. Check the address and the password. Two-factor authentication is not supported.",
+      "invalid_auth": "Sonos refused the sign-in. Check the address and the password.",
       "cannot_connect": "Sonos cannot be reached, or its sign-in page has changed. The log has the details.",
       "no_service": "Signed in, but no supported service is linked to your Sonos system."
     },
@@ -103,6 +122,9 @@
     "speaker_silent": {
       "message": "The speaker did not answer ({error})."
     },
+    "crossfade_unavailable": {
+      "message": "Crossfade is not available with the current music."
+    },
     "queue_changed": {
       "message": "The queue has changed in the meantime. Try again."
     },
@@ -160,8 +182,8 @@
       }
     },
     "play_playlist": {
-      "name": "Play an Amazon Music playlist",
-      "description": "Plays one of your playlists on one or more Sonos speakers.",
+      "name": "Play a playlist by name",
+      "description": "Plays one of your playlists, or a public one with exactly this name, on one or more Sonos speakers.",
       "fields": {
         "entity_id": {
           "name": "Speakers",
@@ -169,7 +191,7 @@
         },
         "playlist": {
           "name": "Playlist",
-          "description": "Exact name, as in Amazon Music."
+          "description": "Exact name, as in the music service."
         },
         "shuffle": {
           "name": "Shuffle",
@@ -186,6 +208,10 @@
         "ramp": {
           "name": "Volume ramp",
           "description": "Time, in seconds, to reach that volume gently. 0: right away."
+        },
+        "service": {
+          "name": "Service",
+          "description": "Music service to look in. Empty: all of them, Amazon Music first."
         }
       }
     },
@@ -228,16 +254,35 @@
         "station": "Station",
         "sonos_playlist": "Sonos playlist"
       }
+    },
+    "music_service": {
+      "options": {
+        "amazon_music": "Amazon Music",
+        "apple_music": "Apple Music",
+        "spotify": "Spotify",
+        "deezer": "Deezer"
+      }
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Sonos Catalogue",
+        "menu_options": {
+          "services": "Services to show",
+          "diagnostics": "Diagnostics file"
+        }
+      },
+      "services": {
         "title": "Services to show",
         "description": "Only supported services linked in the Sonos app appear here.",
         "data": {
           "services": "Services"
         }
+      },
+      "diagnostics": {
+        "title": "Diagnostics file",
+        "description": "Click the file to download it. It can take a few seconds.\n\n{link}\n\nIt only concerns Sonos Catalogue: linked services, structure of the answers from Sonos and models of your speakers. Your email address, password, account identifiers, names and titles are left out."
       }
     },
     "error": {

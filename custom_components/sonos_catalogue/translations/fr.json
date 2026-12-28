@@ -6,19 +6,38 @@
         "description": "Saisissez votre compte Sonos une seule fois, pour toute la maison. Il reste dans Home Assistant et ne sert qu'à se connecter à Sonos.",
         "data": {
           "email": "Adresse e-mail Sonos",
-          "password": "Mot de passe Sonos"
+          "password": "Mot de passe Sonos",
+          "keep_password": "Garder le mot de passe"
+        },
+        "data_description": {
+          "keep_password": "Activé : Home Assistant se reconnecte seul si la session Sonos se termine. Le mot de passe est alors enregistré sans chiffrement dans sa configuration et ses sauvegardes. Désactivé : le mot de passe n'est pas enregistré, et Home Assistant le redemande si la session se termine."
         }
       },
       "reauth_confirm": {
         "title": "Mot de passe Sonos",
-        "description": "Sonos a refusé la connexion de {email}. Saisissez le mot de passe actuel.",
+        "description": "Sonos demande une nouvelle connexion de {email}. Saisissez le mot de passe actuel.",
         "data": {
-          "password": "Mot de passe Sonos"
+          "password": "Mot de passe Sonos",
+          "keep_password": "Garder le mot de passe"
+        },
+        "data_description": {
+          "keep_password": "Activé : Home Assistant se reconnecte seul si la session Sonos se termine. Le mot de passe est alors enregistré sans chiffrement dans sa configuration et ses sauvegardes. Désactivé : le mot de passe n'est pas enregistré, et Home Assistant le redemande si la session se termine."
+        }
+      },
+      "reconfigure": {
+        "title": "Mot de passe Sonos",
+        "description": "Saisissez le mot de passe de {email} pour le changer, ou pour choisir si Home Assistant le garde.",
+        "data": {
+          "password": "Mot de passe Sonos",
+          "keep_password": "Garder le mot de passe"
+        },
+        "data_description": {
+          "keep_password": "Activé : Home Assistant se reconnecte seul si la session Sonos se termine. Le mot de passe est alors enregistré sans chiffrement dans sa configuration et ses sauvegardes. Désactivé : le mot de passe n'est pas enregistré, et Home Assistant le redemande si la session se termine."
         }
       }
     },
     "error": {
-      "invalid_auth": "Sonos a refusé la connexion. Vérifiez l'adresse et le mot de passe. La double authentification n'est pas prise en charge.",
+      "invalid_auth": "Sonos a refusé la connexion. Vérifiez l'adresse et le mot de passe.",
       "cannot_connect": "Sonos est injoignable, ou sa page de connexion a changé. Le journal donne le détail.",
       "no_service": "Connexion réussie, mais aucun service pris en charge n'est lié à votre système Sonos."
     },
@@ -103,6 +122,9 @@
     "speaker_silent": {
       "message": "L'enceinte n'a pas répondu ({error})."
     },
+    "crossfade_unavailable": {
+      "message": "Le fondu enchaîné n'est pas disponible avec la musique en cours."
+    },
     "queue_changed": {
       "message": "La file a changé entre-temps, réessayez."
     },
@@ -160,8 +182,8 @@
       }
     },
     "play_playlist": {
-      "name": "Lire une playlist Amazon Music",
-      "description": "Lance une de vos playlists sur une ou plusieurs enceintes Sonos.",
+      "name": "Lancer une playlist par son nom",
+      "description": "Lance une de vos playlists, ou une playlist publique portant exactement ce nom, sur une ou plusieurs enceintes Sonos.",
       "fields": {
         "entity_id": {
           "name": "Enceintes",
@@ -169,7 +191,7 @@
         },
         "playlist": {
           "name": "Playlist",
-          "description": "Nom exact, comme dans Amazon Music."
+          "description": "Nom exact, comme dans le service de musique."
         },
         "shuffle": {
           "name": "Aléatoire",
@@ -186,6 +208,10 @@
         "ramp": {
           "name": "Montée du volume",
           "description": "Durée, en secondes, pour atteindre ce volume en douceur. 0 : tout de suite."
+        },
+        "service": {
+          "name": "Service",
+          "description": "Service de musique où chercher. Vide : tous, Amazon Music en premier."
         }
       }
     },
@@ -228,16 +254,35 @@
         "station": "Station",
         "sonos_playlist": "Playlist Sonos"
       }
+    },
+    "music_service": {
+      "options": {
+        "amazon_music": "Amazon Music",
+        "apple_music": "Apple Music",
+        "spotify": "Spotify",
+        "deezer": "Deezer"
+      }
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Sonos Catalogue",
+        "menu_options": {
+          "services": "Services à afficher",
+          "diagnostics": "Fichier de diagnostic"
+        }
+      },
+      "services": {
         "title": "Services à afficher",
         "description": "Seuls les services pris en charge et liés dans l'app Sonos apparaissent ici.",
         "data": {
           "services": "Services"
         }
+      },
+      "diagnostics": {
+        "title": "Fichier de diagnostic",
+        "description": "Cliquez sur le fichier pour le télécharger. Cela peut prendre quelques secondes.\n\n{link}\n\nIl ne concerne que Sonos Catalogue : services liés, structure des réponses de Sonos et modèles de vos enceintes. Votre adresse e-mail, votre mot de passe, vos identifiants de compte, les noms et les titres n'y figurent pas."
       }
     },
     "error": {

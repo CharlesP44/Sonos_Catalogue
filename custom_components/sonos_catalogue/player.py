@@ -421,11 +421,26 @@ def read_queue(ip: str, start: int, count: int) -> dict[str, Any]:
     return {"total": queue.total_matches, "titres": tracks}
 
 
-def crossfade(ip: str, wanted: bool | None = None) -> bool:
-    """Fondu enchaine du groupe : le lire, ou le regler (appel bloquant)."""
+# Son venu d'ailleurs (TV, entree audio, AirPlay...) : l'enceinte ne gere pas les titres.
+EXTERNAL = ("x-sonos-htastream:", "x-rincon-stream:", "x-sonos-vli:")
+
+
+def crossfade(ip: str, wanted: bool | None = None) -> bool | None:
+    """Fondu enchaine du groupe : le lire, ou le regler (appel bloquant). None s'il est impossible."""
+    from soco.exceptions import SoCoUPnPException  # noqa: PLC0415
+
     leader = connect([ip])[0].group.coordinator
-    if wanted is not None:
+    if wanted is None:
+        media = leader.avTransport.GetMediaInfo([("InstanceID", 0)])
+        if str(media.get("CurrentURI") or "").startswith(EXTERNAL):
+            return None
+        return bool(leader.cross_fade)
+    try:
         leader.cross_fade = wanted
+    except SoCoUPnPException as err:
+        if str(err.error_code) == "712":  # refuse, par exemple, quand Alexa a lance la musique
+            return None
+        raise
     return bool(leader.cross_fade)
 
 

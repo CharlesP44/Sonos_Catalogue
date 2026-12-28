@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.4.0
+
+### New
+
+- **Your password no longer has to be stored.** Turn off **Keep the password** when you add the integration, or later with `Reconfigure`. The session keeps renewing itself, and Home Assistant asks for the password again only if the session ends.
+- **Diagnostics**: `Configure > Diagnostics file` gives a file, limited to this integration, that lists the linked services, supported or not, and the structure of the answers from Sonos. Credentials, session, account identifiers, names and titles are left out. The models of your speakers are included, without their names.
+- **Music service requests**: a dedicated form on GitHub explains how to ask for a service that is not supported yet.
+- **Play any playlist by name**: the `play_playlist` action now works with Apple Music, Spotify and Deezer too, and with public playlists. A new optional `service` field chooses where to look.
+- **Reconfigure**: change the Sonos password without removing the integration.
+
+### Fixed
+
+- **No speaker found**: the cards now say so, and that the Sonos integration must be set up first, instead of staying empty.
+- **Empty playlists**: some shared Amazon Music playlists reach Sonos without any track. The integration now plays another copy with the same name, if there is one.
+- **Crossfade**: the button is hidden when the sound comes from the TV, a line-in, AirPlay or Spotify Connect. If the speaker refuses it, for example with music started by Alexa, a clear message explains why.
+
+Nothing changes for existing installations until you use `Reconfigure`: the password stays stored as before.
+
 ## 1.3.0
 
 **First public release.** Sonos Catalogue brings the music catalogues linked to your Sonos system into Home Assistant, with a real music player for your dashboards.

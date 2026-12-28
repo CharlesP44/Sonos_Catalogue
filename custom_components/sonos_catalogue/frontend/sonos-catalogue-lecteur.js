@@ -1,4 +1,4 @@
-import { expliquer, langue, logo, nombre, parler, pourcent, reglages, tr } from "./sonos-catalogue-i18n.js?v=1.3.0";
+import { expliquer, langue, logo, nombre, parler, pourcent, reglages, tr } from "./sonos-catalogue-i18n.js?v=1.4.0";
 /* Sonos Catalogue : lecteur plein ecran pour Home Assistant.
    Utilise les commandes sonos_catalogue/* pour le catalogue et les actions
    media_player / sonos de Home Assistant pour le reste. */
@@ -508,6 +508,7 @@ class SonosCatalogueLecteur extends HTMLElement {
       return this._message(this._panneDe(e, tr("Catalogue unavailable")), () => this._charger());
     }
     if (!this._enceintes.length) this._enceintes = this._accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom }));
+    if (this._sansEnceinte(this._page)) return;
     const ids = this._enceintes.map((e) => e.entity);
     const garde = lireMem("enceinte");
     this._active = ids.includes(garde) ? garde : ids.find((i) => this._hass.states[i]?.state === "playing") || ids[0];
@@ -1167,7 +1168,7 @@ class SonosCatalogueLecteur extends HTMLElement {
     const fondu = r.fondu !== null && el("button", { class: "choix", role: "switch", "aria-checked": String(r.fondu), onclick: async () => {
       const oui = fondu.getAttribute("aria-checked") !== "true";
       fondu.setAttribute("aria-checked", String(oui));
-      try { await this._ws("fondu", { enceinte: chef, actif: oui }); } catch (e) { fondu.setAttribute("aria-checked", String(!oui)); this._dire(this._panneDe(e, tr("Command refused")), true); }
+      try { await this._ws("fondu", { enceinte: chef, actif: oui }); } catch (e) { fondu.setAttribute("aria-checked", String(!oui)); if (e?.translation_key === "crossfade_unavailable") fondu.remove(); this._dire(this._panneDe(e, tr("Command refused")), true); }
     } }, icone("fondu"), el("span", { class: "dit" }, tr("Crossfade")), el("span", { class: "inter" }));
     poser(
       t && aller("epingle", this._epingle(t) ? tr("Unpin") : tr("Pin to home"), () => this._epingler({ ...t, service })),
@@ -1556,6 +1557,13 @@ class SonosCatalogueLecteur extends HTMLElement {
   _squelette() { this._page.replaceChildren(...this._os(), ...this._os()); }
   _vide(texte, reessayer) { return el("div", { class: "vide" }, texte, reessayer && el("button", { class: "bouton", onclick: reessayer }, tr("Try again"))); }
   _message(texte, reessayer) { this._page.replaceChildren(this._vide(texte, reessayer)); }
+  /* Sans enceinte, rien ne peut marcher : le dire, et tout remettre en place pour un nouvel essai. */
+  _sansEnceinte(boite) {
+    if (this._enceintes.length) return false;
+    const avant = [...boite.childNodes];
+    boite.replaceChildren(this._vide(tr("No Sonos speaker found. Set up the Sonos integration of Home Assistant first."), () => { boite.replaceChildren(...avant); this._charger(); }));
+    return true;
+  }
 
   _remplir(boite, url) {
     boite.querySelector("img")?.remove();
@@ -1745,6 +1753,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 .toast.erreur{background:#9a2b12}
 .toast:empty{display:none}
 .vide{padding:16px;text-align:center;color:var(--gris)}
+.vide .bouton{display:block;min-height:44px;margin:12px auto 0;padding:0 18px;border-radius:22px;background:var(--blanc);color:var(--encre);font-weight:600}
 .choisir{position:absolute;left:10px;right:10px;bottom:10px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:23px;background:rgba(255,255,255,.92);color:#2a211a;font-weight:600;box-shadow:0 2px 10px rgba(60,40,22,.22)}
 .cherche{flex:none;width:100%;height:46px;padding:0 16px;border:0;border-radius:23px;background:var(--blanc);font-size:16px}
 .cherche::placeholder{color:var(--gris)}
@@ -1835,7 +1844,7 @@ class SonosCatalogueMini extends SonosCatalogueLecteur {
     try {
       this._accueil = await this._ws("accueil");
       this._service = this._accueil.services[0];
-      if (!this._enceintes.length) { this._enceintes = this._accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom })); choisir(); } else this._actualiser();
+      if (!this._enceintes.length) { this._enceintes = this._accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom })); if (this._sansEnceinte(this._app)) return; choisir(); } else this._actualiser();
     } catch (e) { this._panne = this._panneDe(e, tr("Catalogue unavailable")); this._panneCatalogue = true; }
     Promise.all([this._chargerSonos(), this._chargerCompte()]).then(() => { if (this._volet === "musique") this._dessinerMusique(); });
     if (this._volet === "musique") this._dessinerMusique();
@@ -2013,7 +2022,8 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radiu
 .toast{position:absolute;z-index:3;left:8px;right:8px;bottom:8px;padding:11px 16px;border-radius:12px;background:#0b0b0c;color:#fff;text-align:center;pointer-events:none}
 .toast.erreur{background:#b3261e}
 .toast:empty{display:none}
-.vide{padding:20px;text-align:center;color:var(--gris)}
+.vide{padding:20px;text-align:center;color:var(--gris);border-radius:var(--coin);background:var(--plan)}
+.vide .bouton{display:block;min-height:44px;margin:12px auto 0;padding:0 18px;border-radius:22px;background:var(--creux);color:var(--encre);font-weight:600}
 @container carte (min-width:680px){
  .barre .rang{grid-template-columns:minmax(0,1.2fr) auto minmax(0,1fr) auto;gap:16px}
  .barre .large{display:grid}
@@ -2064,7 +2074,7 @@ class SonosCatalogueCarte extends SonosCatalogueLecteur {
     try {
       this._accueil = await this._ws("accueil");
       this._service = this._accueil.services[0];
-      if (!this._enceintes.length) { this._enceintes = this._accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom })); choisir(); } else this._actualiser();
+      if (!this._enceintes.length) { this._enceintes = this._accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom })); if (this._sansEnceinte(this._app)) return; choisir(); } else this._actualiser();
     } catch (e) { if (!this._enceintes.length) this._corps?.replaceChildren(el("div", { class: "vide" }, this._panneDe(e, tr("Catalogue unavailable")))); }
   }
 

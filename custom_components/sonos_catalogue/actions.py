@@ -27,7 +27,15 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from . import player
 from .const import DOMAIN, LOGGER
-from .catalogue import AMAZON, RADIO, RECENT, STATIONS_ONLY, Catalogue, account_items
+from .catalogue import (
+    AMAZON,
+    PLAYLIST_SERVICES,
+    RADIO,
+    RECENT,
+    STATIONS_ONLY,
+    Catalogue,
+    account_items,
+)
 from .coordinator import SonosCatalogueCoordinator
 from .montee import async_play_at
 from .session import SonosError
@@ -36,6 +44,8 @@ MODES = ["lire", "ensuite", "ajouter"]
 LAUNCHER = f"{DOMAIN}_launcher"
 HOME_KEPT = 1800  # secondes pendant lesquelles une page deja lue est gardee
 PAGE_KEPT = 600
+NAMES_KEPT = 300
+COPIES = 5  # exemplaires compares quand une playlist arrive vide
 RECENT_KEPT = 45  # l'historique bouge a chaque lancement
 SONOS_PLAYLIST = "playlist_sonos"
 ART_URL = f"/api/{DOMAIN}/pochette"
@@ -113,6 +123,10 @@ def _speakers(hass: HomeAssistant) -> dict[str, dict[str, str]]:
     return found
 
 
+class EmptyList(HomeAssistantError):
+    """Le service ne donne aucun titre."""
+
+
 def problem(
     key: str, kind: type[HomeAssistantError] = HomeAssistantError, **values: str
 ) -> HomeAssistantError:
@@ -182,10 +196,23 @@ class Launcher:
             else:
                 leader = await self._run(player.prepare, ips)
                 count = await self._run(player.start_container, leader, element, link, shuffle, start_id)
+                rest = None
                 if not count:
-                    count, rest = await self._one_by_one(
-                        coordinator, catalogue, leader, element, shuffle, start_id, stale
-                    )
+                    try:
+                        count, rest = await self._one_by_one(
+                            coordinator, catalogue, leader, element, shuffle, start_id, stale
+                        )
+                    except EmptyList:
+                        copy = await _other_copy(coordinator, catalogue, element)
+                        if stale():
+                            return 0
+                        if copy is None:
+                            raise
+                        count = await self._run(player.start_container, leader, copy, link, shuffle, None)
+                        if not count:
+                            count, rest = await self._one_by_one(
+                                coordinator, catalogue, leader, copy, shuffle, None, stale
+                            )
                     if rest:
                         self.hass.async_create_background_task(
                             self._complete(rest, free), f"{DOMAIN} chargement"
@@ -239,6 +266,11 @@ class Launcher:
                 tracks = await coordinator.async_call(
                     partial(catalogue.tracks, element["type"], element["id"])
                 )
+                if not tracks and (copy := await _other_copy(coordinator, catalogue, element)):
+                    element = copy
+                    tracks = await coordinator.async_call(
+                        partial(catalogue.tracks, element["type"], element["id"])
+                    )
                 if not tracks:
                     raise problem("nothing_to_play")
                 if shuffle:
@@ -271,7 +303,7 @@ class Launcher:
             more, offset, total = await page(offset, catalogue.page)
             tracks += more
         if not tracks:
-            raise problem("nothing_to_play")
+            raise problem("nothing_to_play", EmptyList)
         start = next((i for i, t in enumerate(tracks) if t["id"] == start_id), 0)
         waiting: list[dict[str, Any]] = []
         if shuffle:
@@ -339,6 +371,96 @@ async def async_play(
         return await launcher.play(coordinator, catalogue, ips, element, mode, shuffle, start_id)
     except SonosError as err:
         raise problem("catalogue_unavailable", error=str(err)) from err
+
+
+def _named(items: list[dict[str, Any]], wanted: str) -> dict[str, Any] | None:
+    """L'element qui porte ce nom : a l'identique d'abord, puis sans tenir compte des majuscules."""
+    return next((i for i in items if i["titre"] == wanted), None) or next(
+        (i for i in items if i["titre"].casefold() == wanted.casefold()), None
+    )
+
+
+async def _other_copy(
+    coordinator: SonosCatalogueCoordinator, catalogue: Catalogue, element: dict[str, Any]
+) -> dict[str, Any] | None:
+    """Un exemplaire non vide de la meme playlist.
+
+    Amazon garde plusieurs exemplaires d'une playlist partagee, et n'en donne pas toujours
+    les titres a Sonos. La recherche en trouve d'autres, au meme nom.
+    """
+    name = (element.get("titre") or "").strip()
+    if element["type"] != "playlist" or not name:
+        return None
+
+    async def size(item: dict[str, Any]) -> int:
+        try:
+            tracks, _, total = await coordinator.async_call(
+                partial(catalogue.tracks_page, "playlist", item["id"], 0, catalogue.first_page)
+            )
+        except SonosError:
+            return 0
+        return total if tracks else 0
+
+    try:
+        rows = await coordinator.async_call(partial(catalogue.search, name))
+    except SonosError as err:
+        LOGGER.debug("No other copy of an empty playlist: %s", err)
+        return None
+    copies = [
+        item
+        for row in rows
+        for item in row["items"]
+        if item["type"] == "playlist"
+        and item["id"] != element["id"]
+        and item["titre"].strip().casefold() == name.casefold()
+    ][:COPIES]
+    sizes = await asyncio.gather(*(size(item) for item in copies))
+    best = max(range(len(copies)), key=sizes.__getitem__, default=None)
+    if best is None or not sizes[best]:
+        return None
+    LOGGER.info("This playlist is empty for Sonos, playing another copy with the same name")
+    return copies[best]
+
+
+async def _find_playlist(
+    coordinator: SonosCatalogueCoordinator, wanted: str, service: str | None
+) -> tuple[str, dict[str, Any]]:
+    """Chercher une playlist par son nom : les siennes d'abord, puis celles des services."""
+    services = {
+        key: catalogue
+        for key, catalogue in coordinator.services.items()
+        if key not in STATIONS_ONLY and (service is None or key in PLAYLIST_SERVICES[service])
+    }
+    if not services:
+        raise problem("service_not_enabled", ServiceValidationError)
+    # Deja en memoire : une automatisation Amazon Music demarre sans attendre.
+    if AMAZON in services:
+        known = [{"id": p["id"], "titre": p["nom"]} for p in coordinator.data or []]
+        if match := _named(known, wanted):
+            return AMAZON, match
+
+    async def own(key: str, catalogue: Catalogue) -> list[dict[str, Any]]:
+        return await coordinator.async_cached((key, "mes_playlists"), NAMES_KEPT, catalogue.own_playlists)
+
+    async def public(key: str, catalogue: Catalogue) -> list[dict[str, Any]]:
+        rows = await coordinator.async_cached(
+            (key, "recherche", wanted), PAGE_KEPT, partial(catalogue.search, wanted)
+        )
+        return [item for row in rows for item in row["items"] if item["type"] == "playlist"]
+
+    failure: SonosError | None = None
+    for read in (own, public):
+        answers = await asyncio.gather(*(read(k, c) for k, c in services.items()), return_exceptions=True)
+        for key, answer in zip(services, answers, strict=True):
+            if isinstance(answer, SonosError):
+                failure = answer
+            elif isinstance(answer, BaseException):
+                raise answer
+            elif match := _named(answer, wanted):
+                return key, match
+    if failure:
+        raise problem("catalogue_unavailable", error=str(failure)) from failure
+    raise problem("playlist_not_found", ServiceValidationError, name=wanted)
 
 
 def _command(handler):
@@ -432,7 +554,10 @@ async def _ws_playing(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any
 
 
 async def _ws_crossfade(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
-    return {"fondu": await _ask(hass, player.crossfade, _ip(hass, msg["enceinte"]), msg["actif"])}
+    fade = await _ask(hass, player.crossfade, _ip(hass, msg["enceinte"]), msg["actif"])
+    if fade is None:
+        raise problem("crossfade_unavailable")
+    return {"fondu": fade}
 
 
 async def _ws_discover(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
@@ -654,17 +779,13 @@ def async_register(hass: HomeAssistant) -> None:
 
     async def play_playlist(call: ServiceCall) -> None:
         wanted = call.data["playlist"]
-        playlists = _coordinator(hass).data or []
-        match = next((p for p in playlists if p["nom"] == wanted), None) or next(
-            (p for p in playlists if p["nom"].casefold() == wanted.casefold()), None
-        )
-        if not match:
-            raise problem("playlist_not_found", ServiceValidationError, name=wanted)
+        key, match = await _find_playlist(_coordinator(hass), wanted, call.data.get("service"))
         await at_volume(
             call,
-            {"type": "playlist", "id": match["id"], "titre": match["nom"]},
+            {"type": "playlist", "id": match["id"], "titre": match["titre"]},
             QUEUE_MODES[call.data["mode"]],
             call.data["shuffle"],
+            service=key,
         )
 
     async def play_station(call: ServiceCall) -> None:
@@ -713,6 +834,7 @@ def async_register(hass: HomeAssistant) -> None:
             play_playlist,
             {
                 vol.Required("playlist"): cv.string,
+                vol.Optional("service"): vol.In(list(PLAYLIST_SERVICES)),
                 vol.Optional("mode", default="play"): vol.In(list(QUEUE_MODES)),
                 vol.Optional("shuffle", default=False): cv.boolean,
             },

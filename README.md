@@ -69,7 +69,9 @@ It then grew beyond that first need: the main music services are now supported (
 | **Sonos Radio** | – | ✅ | ✅ |
 | **TuneIn** | – | ✅ | ✅ |
 
-Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. Other services are not supported. TuneIn shows live radio stations only, not podcasts or genre folders.
+Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. TuneIn shows live radio stations only, not podcasts or genre folders.
+
+Is your music service missing? **[Request it here](https://github.com/CharlesP44/Sonos_Catalogue/issues/new?template=music_service.yml)**: the form explains how to send the information needed to study it.
 
 ---
 
@@ -80,7 +82,7 @@ Only the services **already linked in the Sonos app** are shown. A service linke
 
 -   Home Assistant **2026.12** or later.
 -   The official [Sonos](https://www.home-assistant.io/integrations/sonos/) integration, already set up.
--   A Sonos account **without two-factor authentication** (it is not supported).
+-   A Sonos account (email address and password).
 
 ### From the Marketplace
 
@@ -100,6 +102,11 @@ In `Settings > Devices & services > Sonos Catalogue > Configure`, clear the serv
 ## 🎵 The cards
 
 Five cards are included. They load by themselves: there is no resource to declare. In your dashboard, choose `Add card`, then search for `Sonos Catalogue`.
+
+> [!NOTE]
+> The tile of the **Sonos Catalogue device** is not the player: it only shows the state of the connection and your playlists. If you see a small tile with the logo and no controls, add one of the cards below instead. You can also choose `Manual` and paste its type, for example `type: custom:sonos-catalogue-player`.
+
+The cards find your speakers through the official [Sonos](https://www.home-assistant.io/integrations/sonos/) integration, which must be set up first.
 
 | Card | Type | Best for |
 | :--- | :--- | :--- |
@@ -216,7 +223,7 @@ speakers:
 
 | Action | Purpose |
 | :--- | :--- |
-| `sonos_catalogue.play_playlist` | Plays one of your Amazon Music playlists, by name. |
+| `sonos_catalogue.play_playlist` | Plays a playlist by name: one of yours, or a public one. |
 | `sonos_catalogue.play_station` | Finds a Sonos Radio or TuneIn station by name and plays it. |
 | `sonos_catalogue.play` | Plays one specific item (used by automatic music). |
 
@@ -231,6 +238,10 @@ data:
   volume: 20
   ramp: 300
 ```
+
+`play_playlist` works with Amazon Music, Apple Music, Spotify and Deezer. It looks in your own playlists first, then for a public playlist with exactly the same name. If two services have a playlist with that name, choose one with `service`: `amazon_music`, `apple_music`, `spotify` or `deezer`.
+
+Some shared Amazon Music playlists reach Sonos without any track, although they play in the Amazon Music app. When you start one, from an action or from the cards, the integration plays a public copy with exactly the same name. Its tracks can differ a little.
 
 ```yaml
 action: sonos_catalogue.play_station
@@ -251,15 +262,35 @@ Several speakers in `entity_id` are grouped automatically.
 | **Connection** | Whether the Sonos account is connected, with the last check, the last error and the version. |
 | **Session end** | When the current session expires. It is renewed automatically. |
 | **Playlists** | Number of Amazon Music playlists, with their list as an attribute. |
-| **Test connection** (button) | Signs in again to check the account. |
+| **Test connection** (button) | Signs in again to check the account, or renews the session if the password is not kept. |
 
 ## 🔒 Stored data
 
-The integration keeps the email address and password of the Sonos account in the Home Assistant configuration (`/config/.storage`, not encrypted), so that it can sign in again when the session expires. Protect access to that folder and to your backups. The credentials are only sent to Sonos.
+The credentials are only sent to Sonos. You choose what happens to the password with **Keep the password**, when you add the integration:
+
+| Keep the password | What is stored | If the Sonos session ends |
+| :--- | :--- | :--- |
+| **On** (default) | Email address, session and password. | Home Assistant signs in again by itself. |
+| **Off** | Email address and session only. | Home Assistant asks you for the password again. |
+
+The session is renewed automatically 4 times a day. It can still end, for example if Home Assistant stays off for more than 10 days.
+
+To change your choice later: `Settings > Devices & services > Sonos Catalogue`, then `Reconfigure` in the ⋮ menu. Backups made before that may still contain the password.
+
+Everything is stored in the Home Assistant configuration (`/config/.storage`), **which is not encrypted**. Protect access to that folder and to your backups: even without the password, the session gives access to the Sonos web player.
+
+## 🩺 Diagnostics
+
+To report a problem or an unsupported service, download the diagnostics file: `Settings > Devices & services > Sonos Catalogue`, then `Configure` (⚙️) and `Diagnostics file`.
+
+The file only concerns Sonos Catalogue. It lists the services linked to your Sonos system, supported or not, and the **structure** of the answers from Sonos: field names and types, without titles, names or addresses. Your email address, password, session and account identifiers are never included. It also contains your Home Assistant version, and the models and software versions of your speakers, without their names. Have a look at the file before you share it.
+
+To ask for a new music service, use the **[music service request form](https://github.com/CharlesP44/Sonos_Catalogue/issues/new?template=music_service.yml)**.
 
 ## ⚠️ Good to know
 
 -   The catalogue comes from the play.sonos.com website, which has no documented public interface for this use. **A change at Sonos can break the integration** until an update is released.
+-   Sonos does not currently offer two-factor authentication for its accounts, so there is nothing to set up. If Sonos adds it one day, the integration will have to be updated.
 -   Service logos and artwork are loaded from the servers of Sonos and of the music services.
 -   Playback is controlled directly on your speakers, over your local network.
 

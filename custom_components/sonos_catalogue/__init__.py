@@ -28,7 +28,9 @@ def get_store(hass: HomeAssistant) -> Store[dict[str, Any]]:
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Declarer les cartes, ses commandes et l'action."""
-    from .actions import async_register  # noqa: PLC0415 - evite un import circulaire
+    # Importes ici pour eviter un import circulaire.
+    from .actions import async_register  # noqa: PLC0415
+    from .report import ReportView  # noqa: PLC0415
 
     folder = Path(__file__).parent / "frontend"
     await hass.http.async_register_static_paths(
@@ -37,6 +39,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     for name in CARDS:
         add_extra_js_url(hass, f"/{DOMAIN}/{name}?v={VERSION}")
     async_register(hass)
+    hass.http.register_view(ReportView())
     return True
 
 
