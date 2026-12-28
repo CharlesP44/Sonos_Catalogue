@@ -152,3 +152,21 @@ async def test_crossfade_refused(hass, sonos, ready, hass_ws_client, monkeypatch
     leader.refusal = None
     answer = await ask(hass, hass_ws_client, "fondu", enceinte=speaker, actif=False)
     assert answer["result"] == {"fondu": False}
+
+
+@pytest.mark.parametrize(
+    ("uri", "elsewhere"),
+    [("x-rincon-queue:R#0", False), ("x-rincon-queue:R#12", True), ("x-sonos-htastream:R:spdif", False)],
+)
+def test_queue_of_another_app(monkeypatch, uri, elsewhere):
+    """Alexa plays from its own queue: the tracks of ours are not the ones playing."""
+
+    class Queue(list):
+        total_matches = 1
+
+    speaker = FakeLeader(uri)
+    speaker.get_queue = lambda start, count: Queue([SimpleNamespace(title="As", creator="Sunset")])
+    monkeypatch.setattr(player, "connect", lambda ips: [speaker])
+    found = player.read_queue("192.0.2.1", 0, 5)
+    assert found.get("ailleurs", False) is elsewhere
+    assert [t["titre"] for t in found["titres"]] == ([] if elsewhere else ["As"])

@@ -148,6 +148,21 @@ groups:
 
 Only Home Assistant administrators can create schedules on the automatic music page.
 
+### One player per room
+
+To give a room its own player, for example a child's bedroom, list only its speaker:
+
+```yaml
+type: custom:sonos-catalogue-player
+speakers:
+  - entity: media_player.kids_room
+    name: Emma's room
+```
+
+Put each player in its own view, then choose who sees it in the **Visibility** tab of the view settings. Pinned items, presets and saved groups belong to each Home Assistant user. The music services and the recently played list are shared, as they come from the same Sonos account.
+
+This only changes what is shown: it is not a parental control.
+
 ### Sonos Catalogue Player Mini
 
 <img src="images/mini-player.png" alt="Sonos Catalogue Player Mini" width="300"/>

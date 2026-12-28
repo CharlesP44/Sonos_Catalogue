@@ -406,7 +406,12 @@ def _enqueue(
 
 def read_queue(ip: str, start: int, count: int) -> dict[str, Any]:
     """Une partie de la file d'attente, avec les pochettes (appel bloquant)."""
-    queue = connect([ip])[0].group.coordinator.get_queue(start, count)
+    leader = connect([ip])[0].group.coordinator
+    source = str(leader.avTransport.GetMediaInfo([("InstanceID", 0)]).get("CurrentURI") or "")
+    if source.startswith("x-rincon-queue:") and "#" in source and not source.endswith("#0"):
+        # Alexa et d'autres applications ont leur propre file : la notre est restee telle quelle derriere.
+        return {"total": 0, "titres": [], "ailleurs": True}
+    queue = leader.get_queue(start, count)
     tracks = []
     for item in queue:
         image = getattr(item, "album_art_uri", None) or ""

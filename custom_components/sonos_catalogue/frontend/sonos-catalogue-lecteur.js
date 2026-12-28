@@ -555,11 +555,16 @@ class SonosCatalogueLecteur extends HTMLElement {
     const e = this._etat(this._chef());
     const a = e?.attributes || {};
     const absent = !e || e.state === "unavailable";
-    const titre = a.media_title || a.media_channel || "";
+    const connu = a.media_title || a.media_channel || "";
+    const joue = e?.state === "playing" || e?.state === "buffering";
+    // Lancee par Alexa, une musique peut ne donner aucun titre : elle se commande quand meme.
+    // En pause, Home Assistant dit alors « idle » : seule son adresse montre qu'elle attend.
+    const muette = !absent && !connu && (joue || !!a.media_playlist || /^https?:/.test(a.media_content_id || ""));
+    const titre = connu || (muette ? a.media_playlist || (joue ? tr("Playing") : tr("Paused")) : "");
     const radio = !a.media_duration && !!a.media_channel;
     const memoire = lireMem("pochettes", {});
     return {
-      absent, titre, radio, joue: e?.state === "playing" || e?.state === "buffering",
+      absent, titre, radio, joue, muette,
       qui: a.media_artist || (radio ? (a.media_channel !== titre ? a.media_channel : tr("Live radio")) : a.media_album_name || ""),
       image: a.entity_picture || memoire[a.media_channel] || memoire[titre] || "",
       duree: a.media_duration || 0, position: a.media_position || 0, vu: a.media_position_updated_at,
@@ -581,13 +586,13 @@ class SonosCatalogueLecteur extends HTMLElement {
       n.setAttribute("aria-label", i.joue ? tr("Pause") : tr("Play"));
       n.disabled = i.absent || !i.titre;
     });
-    r.saut.forEach((n) => { n.disabled = i.radio || !i.titre; });
-    r.melange.forEach((n) => { n.setAttribute("aria-pressed", String(i.melange)); n.disabled = i.radio || !i.titre; });
+    r.saut.forEach((n) => { n.disabled = i.radio || i.muette || !i.titre; });
+    r.melange.forEach((n) => { n.setAttribute("aria-pressed", String(i.melange)); n.disabled = i.radio || i.muette || !i.titre; });
     r.repete.forEach((n) => {
       n.setAttribute("aria-pressed", String(i.repete !== "off"));
       n.setAttribute("aria-label", { off: tr("Repeat"), all: tr("Repeat: whole queue"), one: tr("Repeat: this track") }[i.repete]);
       n.replaceChildren(icone("repete"), i.repete === "one" ? el("small", { style: "position:absolute;font-size:10px;font-weight:800" }, "1") : "");
-      n.disabled = i.radio || !i.titre;
+      n.disabled = i.radio || i.muette || !i.titre;
     });
     if (i.radio && !i.image) this._chercherPochette(i.titre);
     this._lecteur.classList.toggle("anime", i.joue && this._anime());
@@ -798,6 +803,7 @@ class SonosCatalogueLecteur extends HTMLElement {
       return;
     }
     if (this._fileCle !== cle || this._deplace) return;
+    if (r.ailleurs) return this._file.replaceChildren(el("div", { class: "vide" }, tr("This music was started by another app or by voice: its queue is not available here.")));
     if (!r.titres.length) return this._file.replaceChildren(el("div", { class: "vide" }, tr("The queue is empty.")));
     this._arts = this._arts || new Map(); // garder la meme adresse evite de recharger chaque pochette
     const reste = r.total - debut - r.titres.length, defile = this._file.scrollTop;
@@ -938,7 +944,7 @@ class SonosCatalogueLecteur extends HTMLElement {
         const e = this._etat(id), a = e?.attributes || {}, dedans = g.includes(id);
         const v = this._creerVolume(() => [id], tr("Volume of {x}", { x: this._nom(id) }));
         this._regler(v, (a.volume_level || 0) * 100);
-        const quoi = !e || e.state === "unavailable" ? tr("Unavailable") : e.state === "playing" ? a.media_title || tr("Playing") : tr("Paused");
+        const quoi = !e || e.state === "unavailable" ? tr("Unavailable") : e.state === "playing" ? a.media_title || a.media_playlist || tr("Playing") : tr("Paused");
         return el("div", { class: `piece${dedans ? " ici" : ""}` },
           el("div", { class: "ligne" },
             el("button", { class: "nom", "aria-label": tr("Listen on {x}", { x: this._nom(id) }), onclick: () => { this._activer(id); this._fermerPieces(); } },
@@ -1451,7 +1457,7 @@ class SonosCatalogueLecteur extends HTMLElement {
       el("h3", {}, tr("Services")),
       ...this._accueil.services.map((x) => b(logo(x, icone("note")), x.nom, x === this._service && this._onglet !== "accueil", () => this._montrerService(x))),
       el("h3", {}, tr("Speakers")),
-      ...this._enceintes.map(({ entity: id }) => b("enceinte", this._nom(id), g.includes(id), () => this._activer(id), this._etat(id)?.state === "playing" ? this._etat(id).attributes.media_title || tr("Playing") : tr("Paused"))),
+      ...this._enceintes.map(({ entity: id }) => b("enceinte", this._nom(id), g.includes(id), () => this._activer(id), this._etat(id)?.state === "playing" ? this._etat(id).attributes.media_title || this._etat(id).attributes.media_playlist || tr("Playing") : tr("Paused"))),
       this._enceintes.length > 1 ? b("plus", tr("Group speakers"), false, () => this._ouvrirPieces()) : "",
       ...(this._tousGroupes().length ? [el("h3", {}, tr("Groups")), ...this._tousGroupes().map((x) => b("enceinte", x.nom, false, () => this._appliquerGroupe(x)))] : []));
   }
@@ -1618,7 +1624,7 @@ class SonosCatalogueLecteur extends HTMLElement {
       el("button", { class: "rond", "aria-label": tr("Options for {x}", { x: t.titre }), onclick: () => this._menu(t) }, icone("points")));
   }
   _marquer() {
-    const titre = this._i?.titre;
+    const titre = !this._i?.muette && this._i?.titre;
     this._page.querySelectorAll(".piste[data-titre]").forEach((n) => n.classList.toggle("actif", !!titre && n.dataset.titre === titre));
   }
 
@@ -1869,7 +1875,7 @@ class SonosCatalogueMini extends SonosCatalogueLecteur {
       n.setAttribute("aria-label", tr("Back to the music"));
       n.disabled = false;
     }
-    const etat = { playing: tr("Playing"), paused: tr("Paused"), idle: tr("Idle"), buffering: tr("Loading…"), unavailable: tr("Offline") }[e?.state] || tr("Offline");
+    const etat = { playing: tr("Playing"), paused: tr("Paused"), idle: tr("Idle"), buffering: tr("Loading…"), unavailable: tr("Offline") }[e?.state === "idle" && this._i.muette ? "paused" : e?.state] || tr("Offline");
     const g = this._groupe();
     this._sous.textContent = `${[this._active, ...g.filter((x) => x !== this._active)].map((x) => this._nom(x)).join(" + ")} · ${etat}`;
     if (!this._glisse) this._pct.textContent = pourcent(Math.round(this._refs.vol[0].value));

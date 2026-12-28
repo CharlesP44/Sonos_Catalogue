@@ -409,9 +409,9 @@ async def test_newer_choice_wins_over_a_copy(hass, room, speaker, copies, monkey
     first = hass.async_create_task(play(hass, room, "vide", title="Lounge"))
     await searching.wait()
     second = hass.async_create_task(play(hass, room, "petit"))
-    async with asyncio.timeout(5):
-        while hass.data[LAUNCHER]._count < 2:
-            await asyncio.sleep(0)
+    for _ in range(100):  # laisser le second choix s'enregistrer
+        await asyncio.sleep(0)
+    assert hass.data[LAUNCHER]._count == 2
     resume.set()
     await asyncio.gather(first, second)
     assert not any("grand" in order for order in speaker.orders)
