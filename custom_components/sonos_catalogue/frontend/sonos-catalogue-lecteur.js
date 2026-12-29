@@ -1,4 +1,4 @@
-import { expliquer, langue, logo, nombre, parler, pourcent, reglages, tr } from "./sonos-catalogue-i18n.js?v=1.3.0";
+import { expliquer, langue, logo, nombre, parler, pourcent, reglages, tr, enceintesPermises, sansEnceinte } from "./sonos-catalogue-i18n.js";
 /* Sonos Catalogue : lecteur plein ecran pour Home Assistant.
    Utilise les commandes sonos_catalogue/* pour le catalogue et les actions
    media_player / sonos de Home Assistant pour le reste. */
@@ -507,7 +507,8 @@ class SonosCatalogueLecteur extends HTMLElement {
     try { this._accueil = await this._ws("accueil"); } catch (e) {
       return this._message(this._panneDe(e, tr("Catalogue unavailable")), () => this._charger());
     }
-    if (!this._enceintes.length) this._enceintes = this._accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom }));
+    this._enceintes = enceintesPermises(this._accueil, this._config);
+    if (this._sansEnceinte(this._page)) return;
     const ids = this._enceintes.map((e) => e.entity);
     const garde = lireMem("enceinte");
     this._active = ids.includes(garde) ? garde : ids.find((i) => this._hass.states[i]?.state === "playing") || ids[0];
@@ -554,11 +555,16 @@ class SonosCatalogueLecteur extends HTMLElement {
     const e = this._etat(this._chef());
     const a = e?.attributes || {};
     const absent = !e || e.state === "unavailable";
-    const titre = a.media_title || a.media_channel || "";
+    const connu = a.media_title || a.media_channel || "";
+    const joue = e?.state === "playing" || e?.state === "buffering";
+    // Lancee par Alexa, une musique peut ne donner aucun titre : elle se commande quand meme.
+    // En pause, Home Assistant dit alors « idle » : seule son adresse montre qu'elle attend.
+    const muette = !absent && !connu && (joue || !!a.media_playlist || /^https?:/.test(a.media_content_id || ""));
+    const titre = connu || (muette ? a.media_playlist || (joue ? tr("Playing") : tr("Paused")) : "");
     const radio = !a.media_duration && !!a.media_channel;
     const memoire = lireMem("pochettes", {});
     return {
-      absent, titre, radio, joue: e?.state === "playing" || e?.state === "buffering",
+      absent, titre, radio, joue, muette,
       qui: a.media_artist || (radio ? (a.media_channel !== titre ? a.media_channel : tr("Live radio")) : a.media_album_name || ""),
       image: a.entity_picture || memoire[a.media_channel] || memoire[titre] || "",
       duree: a.media_duration || 0, position: a.media_position || 0, vu: a.media_position_updated_at,
@@ -580,13 +586,13 @@ class SonosCatalogueLecteur extends HTMLElement {
       n.setAttribute("aria-label", i.joue ? tr("Pause") : tr("Play"));
       n.disabled = i.absent || !i.titre;
     });
-    r.saut.forEach((n) => { n.disabled = i.radio || !i.titre; });
-    r.melange.forEach((n) => { n.setAttribute("aria-pressed", String(i.melange)); n.disabled = i.radio || !i.titre; });
+    r.saut.forEach((n) => { n.disabled = i.radio || i.muette || !i.titre; });
+    r.melange.forEach((n) => { n.setAttribute("aria-pressed", String(i.melange)); n.disabled = i.radio || i.muette || !i.titre; });
     r.repete.forEach((n) => {
       n.setAttribute("aria-pressed", String(i.repete !== "off"));
       n.setAttribute("aria-label", { off: tr("Repeat"), all: tr("Repeat: whole queue"), one: tr("Repeat: this track") }[i.repete]);
       n.replaceChildren(icone("repete"), i.repete === "one" ? el("small", { style: "position:absolute;font-size:10px;font-weight:800" }, "1") : "");
-      n.disabled = i.radio || !i.titre;
+      n.disabled = i.radio || i.muette || !i.titre;
     });
     if (i.radio && !i.image) this._chercherPochette(i.titre);
     this._lecteur.classList.toggle("anime", i.joue && this._anime());
@@ -679,11 +685,18 @@ class SonosCatalogueLecteur extends HTMLElement {
     ];
   }
 
+  /* Home Assistant ne dit rien quand l'enceinte refuse : le lui demander avant. */
+  async _avancer(position) {
+    let possible = true;
+    try { ({ possible } = await this._ws("avance", { enceinte: this._chef() })); } catch (_) { /* essayer quand meme */ }
+    return possible ? this._media("media_seek", { seek_position: position }) : this._dire(tr("You cannot move within this music: it was started by Alexa or another app."), true);
+  }
+
   _creerAvance(classe = "") {
     const pos = el("input", {
       type: "range", min: 0, max: 1, value: 0, step: 1, "aria-label": tr("Position in the track"),
       oninput: () => { this._cherchePos = true; this._regler(pos, +pos.value); this._refs.ecoule.forEach((n) => { n.textContent = temps(pos.value); }); },
-      onchange: async () => { await this._media("media_seek", { seek_position: +pos.value }); setTimeout(() => { this._cherchePos = false; this._temps(); }, 700); },
+      onchange: async () => { await this._avancer(+pos.value); setTimeout(() => { this._cherchePos = false; this._temps(); }, 700); },
     });
     const a = el("time"), d = el("time");
     this._refs.pos.push(pos); this._refs.ecoule.push(a); this._refs.duree.push(d);
@@ -797,6 +810,7 @@ class SonosCatalogueLecteur extends HTMLElement {
       return;
     }
     if (this._fileCle !== cle || this._deplace) return;
+    if (r.ailleurs) return this._file.replaceChildren(el("div", { class: "vide" }, tr("This music was started by another app or by voice: its queue is not available here.")));
     if (!r.titres.length) return this._file.replaceChildren(el("div", { class: "vide" }, tr("The queue is empty.")));
     this._arts = this._arts || new Map(); // garder la meme adresse evite de recharger chaque pochette
     const reste = r.total - debut - r.titres.length, defile = this._file.scrollTop;
@@ -937,7 +951,7 @@ class SonosCatalogueLecteur extends HTMLElement {
         const e = this._etat(id), a = e?.attributes || {}, dedans = g.includes(id);
         const v = this._creerVolume(() => [id], tr("Volume of {x}", { x: this._nom(id) }));
         this._regler(v, (a.volume_level || 0) * 100);
-        const quoi = !e || e.state === "unavailable" ? tr("Unavailable") : e.state === "playing" ? a.media_title || tr("Playing") : tr("Paused");
+        const quoi = !e || e.state === "unavailable" ? tr("Unavailable") : e.state === "playing" ? a.media_title || a.media_playlist || tr("Playing") : tr("Paused");
         return el("div", { class: `piece${dedans ? " ici" : ""}` },
           el("div", { class: "ligne" },
             el("button", { class: "nom", "aria-label": tr("Listen on {x}", { x: this._nom(id) }), onclick: () => { this._activer(id); this._fermerPieces(); } },
@@ -1167,7 +1181,7 @@ class SonosCatalogueLecteur extends HTMLElement {
     const fondu = r.fondu !== null && el("button", { class: "choix", role: "switch", "aria-checked": String(r.fondu), onclick: async () => {
       const oui = fondu.getAttribute("aria-checked") !== "true";
       fondu.setAttribute("aria-checked", String(oui));
-      try { await this._ws("fondu", { enceinte: chef, actif: oui }); } catch (e) { fondu.setAttribute("aria-checked", String(!oui)); this._dire(this._panneDe(e, tr("Command refused")), true); }
+      try { await this._ws("fondu", { enceinte: chef, actif: oui }); } catch (e) { fondu.setAttribute("aria-checked", String(!oui)); if (e?.translation_key === "crossfade_unavailable") fondu.remove(); this._dire(this._panneDe(e, tr("Command refused")), true); }
     } }, icone("fondu"), el("span", { class: "dit" }, tr("Crossfade")), el("span", { class: "inter" }));
     poser(
       t && aller("epingle", this._epingle(t) ? tr("Unpin") : tr("Pin to home"), () => this._epingler({ ...t, service })),
@@ -1450,7 +1464,7 @@ class SonosCatalogueLecteur extends HTMLElement {
       el("h3", {}, tr("Services")),
       ...this._accueil.services.map((x) => b(logo(x, icone("note")), x.nom, x === this._service && this._onglet !== "accueil", () => this._montrerService(x))),
       el("h3", {}, tr("Speakers")),
-      ...this._enceintes.map(({ entity: id }) => b("enceinte", this._nom(id), g.includes(id), () => this._activer(id), this._etat(id)?.state === "playing" ? this._etat(id).attributes.media_title || tr("Playing") : tr("Paused"))),
+      ...this._enceintes.map(({ entity: id }) => b("enceinte", this._nom(id), g.includes(id), () => this._activer(id), this._etat(id)?.state === "playing" ? this._etat(id).attributes.media_title || this._etat(id).attributes.media_playlist || tr("Playing") : tr("Paused"))),
       this._enceintes.length > 1 ? b("plus", tr("Group speakers"), false, () => this._ouvrirPieces()) : "",
       ...(this._tousGroupes().length ? [el("h3", {}, tr("Groups")), ...this._tousGroupes().map((x) => b("enceinte", x.nom, false, () => this._appliquerGroupe(x)))] : []));
   }
@@ -1556,6 +1570,13 @@ class SonosCatalogueLecteur extends HTMLElement {
   _squelette() { this._page.replaceChildren(...this._os(), ...this._os()); }
   _vide(texte, reessayer) { return el("div", { class: "vide" }, texte, reessayer && el("button", { class: "bouton", onclick: reessayer }, tr("Try again"))); }
   _message(texte, reessayer) { this._page.replaceChildren(this._vide(texte, reessayer)); }
+  /* Sans enceinte, rien ne peut marcher : le dire, et tout remettre en place pour un nouvel essai. */
+  _sansEnceinte(boite) {
+    if (this._enceintes.length) return false;
+    const avant = [...boite.childNodes];
+    boite.replaceChildren(this._vide(sansEnceinte(this._accueil), () => { boite.replaceChildren(...avant); this._charger(); }));
+    return true;
+  }
 
   _remplir(boite, url) {
     boite.querySelector("img")?.remove();
@@ -1610,7 +1631,7 @@ class SonosCatalogueLecteur extends HTMLElement {
       el("button", { class: "rond", "aria-label": tr("Options for {x}", { x: t.titre }), onclick: () => this._menu(t) }, icone("points")));
   }
   _marquer() {
-    const titre = this._i?.titre;
+    const titre = !this._i?.muette && this._i?.titre;
     this._page.querySelectorAll(".piste[data-titre]").forEach((n) => n.classList.toggle("actif", !!titre && n.dataset.titre === titre));
   }
 
@@ -1745,6 +1766,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 .toast.erreur{background:#9a2b12}
 .toast:empty{display:none}
 .vide{padding:16px;text-align:center;color:var(--gris)}
+.vide .bouton{display:block;min-height:44px;margin:12px auto 0;padding:0 18px;border-radius:22px;background:var(--blanc);color:var(--encre);font-weight:600}
 .choisir{position:absolute;left:10px;right:10px;bottom:10px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:23px;background:rgba(255,255,255,.92);color:#2a211a;font-weight:600;box-shadow:0 2px 10px rgba(60,40,22,.22)}
 .cherche{flex:none;width:100%;height:46px;padding:0 16px;border:0;border-radius:23px;background:var(--blanc);font-size:16px}
 .cherche::placeholder{color:var(--gris)}
@@ -1835,7 +1857,10 @@ class SonosCatalogueMini extends SonosCatalogueLecteur {
     try {
       this._accueil = await this._ws("accueil");
       this._service = this._accueil.services[0];
-      if (!this._enceintes.length) { this._enceintes = this._accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom })); choisir(); } else this._actualiser();
+      const avant = this._enceintes.length;
+      this._enceintes = enceintesPermises(this._accueil, this._config);
+      if (this._sansEnceinte(this._app)) return;
+      if (this._enceintes.length === avant) this._actualiser(); else choisir();
     } catch (e) { this._panne = this._panneDe(e, tr("Catalogue unavailable")); this._panneCatalogue = true; }
     Promise.all([this._chargerSonos(), this._chargerCompte()]).then(() => { if (this._volet === "musique") this._dessinerMusique(); });
     if (this._volet === "musique") this._dessinerMusique();
@@ -1860,7 +1885,7 @@ class SonosCatalogueMini extends SonosCatalogueLecteur {
       n.setAttribute("aria-label", tr("Back to the music"));
       n.disabled = false;
     }
-    const etat = { playing: tr("Playing"), paused: tr("Paused"), idle: tr("Idle"), buffering: tr("Loading…"), unavailable: tr("Offline") }[e?.state] || tr("Offline");
+    const etat = { playing: tr("Playing"), paused: tr("Paused"), idle: tr("Idle"), buffering: tr("Loading…"), unavailable: tr("Offline") }[e?.state === "idle" && this._i.muette ? "paused" : e?.state] || tr("Offline");
     const g = this._groupe();
     this._sous.textContent = `${[this._active, ...g.filter((x) => x !== this._active)].map((x) => this._nom(x)).join(" + ")} · ${etat}`;
     if (!this._glisse) this._pct.textContent = pourcent(Math.round(this._refs.vol[0].value));
@@ -2013,7 +2038,8 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radiu
 .toast{position:absolute;z-index:3;left:8px;right:8px;bottom:8px;padding:11px 16px;border-radius:12px;background:#0b0b0c;color:#fff;text-align:center;pointer-events:none}
 .toast.erreur{background:#b3261e}
 .toast:empty{display:none}
-.vide{padding:20px;text-align:center;color:var(--gris)}
+.vide{padding:20px;text-align:center;color:var(--gris);border-radius:var(--coin);background:var(--plan)}
+.vide .bouton{display:block;min-height:44px;margin:12px auto 0;padding:0 18px;border-radius:22px;background:var(--creux);color:var(--encre);font-weight:600}
 @container carte (min-width:680px){
  .barre .rang{grid-template-columns:minmax(0,1.2fr) auto minmax(0,1fr) auto;gap:16px}
  .barre .large{display:grid}
@@ -2064,7 +2090,10 @@ class SonosCatalogueCarte extends SonosCatalogueLecteur {
     try {
       this._accueil = await this._ws("accueil");
       this._service = this._accueil.services[0];
-      if (!this._enceintes.length) { this._enceintes = this._accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom })); choisir(); } else this._actualiser();
+      const avant = this._enceintes.length;
+      this._enceintes = enceintesPermises(this._accueil, this._config);
+      if (this._sansEnceinte(this._app)) return;
+      if (this._enceintes.length === avant) this._actualiser(); else choisir();
     } catch (e) { if (!this._enceintes.length) this._corps?.replaceChildren(el("div", { class: "vide" }, this._panneDe(e, tr("Catalogue unavailable")))); }
   }
 

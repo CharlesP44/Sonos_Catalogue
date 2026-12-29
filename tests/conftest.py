@@ -27,6 +27,7 @@ class FakeSession:
         self.amazon_down = False
         self.site_down = False
         self.refused = False
+        self.over = False
         self.ends_at = "2030-01-01T00:00:00.000Z"
 
     def export(self) -> dict[str, Any]:
@@ -40,7 +41,7 @@ class FakeSession:
         return {} if self.site_down else {AMAZON: "https://example.com/amazon.png"}
 
     async def renew(self) -> bool:
-        return True
+        return not self.over
 
     async def get(self, path: str) -> Any:
         if self.site_down:

@@ -145,6 +145,10 @@ class SonosCatalogueCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         return value
 
     async def _reconnect(self) -> None:
+        if CONF_PASSWORD not in self.config_entry.data:
+            # Mot de passe non garde : Home Assistant le redemande tout de suite.
+            self.config_entry.async_start_reauth(self.hass)
+            raise SonosAuthError("session ended, the password is not kept")
         last = dt_util.parse_datetime(self.stats["derniere_connexion"] or "")
         if last and dt_util.utcnow() - last < MIN_LOGIN_INTERVAL:
             raise SonosError("session lost, trying again within the hour")
@@ -154,11 +158,18 @@ class SonosCatalogueCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         LOGGER.info("Sonos session reopened automatically")
 
     async def async_test_login(self) -> None:
-        """Refaire une vraie connexion. En cas d'echec, la session en cours est gardee."""
+        """Refaire une vraie connexion, ou prolonger la session sans mot de passe garde.
+
+        En cas d'echec, la session en cours est gardee.
+        """
         async with self._session_lock:
-            self.stats["derniere_connexion"] = dt_util.utcnow().isoformat()
+            if CONF_PASSWORD in self.config_entry.data:
+                self.stats["derniere_connexion"] = dt_util.utcnow().isoformat()
             try:
-                await self._open_session()
+                if CONF_PASSWORD in self.config_entry.data:
+                    await self._open_session()
+                elif not await self.session.renew():
+                    await self._reconnect()
                 self.stats["test_connexion"] = "ok"
             except SonosError as err:
                 self.stats["test_connexion"] = f"failed: {err}"

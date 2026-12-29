@@ -45,6 +45,15 @@ RECENT = 50
 PARALLEL = 4  # pages demandees en meme temps
 
 
+# Noms simples pour les actions ; un compte americain a parfois un autre identifiant.
+PLAYLIST_SERVICES = {
+    "amazon_music": (AMAZON,),
+    "apple_music": (APPLE,),
+    "spotify": (SPOTIFY, SPOTIFY_US),
+    "deezer": (DEEZER, DEEZER_US),
+}
+
+
 class NoService(SonosError):
     """Aucun service pris en charge n'est lie au systeme Sonos."""
 
@@ -157,6 +166,18 @@ class Catalogue:
             if item["type"] == "playlist"
         ]
 
+    async def own_playlists(self) -> list[dict[str, Any]]:
+        """Playlists de la bibliotheque, quel que soit le service. Une panne est signalee."""
+        if self.key in STATIONS_ONLY:
+            return []
+        if self.key == AMAZON:
+            return [{"id": p["id"], "titre": p["nom"]} for p in await self.playlists()]
+        if self.key == APPLE:
+            items = await self._apple_playlists(strict=True)
+        else:
+            items = await self._resources("containers", "playlists")
+        return [item for item in _normalize(items) if item["type"] == "playlist"]
+
     async def home(self) -> list[dict[str, Any]]:
         """Rangees de la page d'accueil, hors playlists suivies."""
         if self.key in STATIONS_ONLY:
@@ -201,7 +222,7 @@ class Catalogue:
         except SonosError:
             return []  # la bibliotheque ne doit pas empecher d'afficher le reste
 
-    async def _apple_playlists(self) -> list[dict[str, Any]]:
+    async def _apple_playlists(self, strict: bool = False) -> list[dict[str, Any]]:
         """Playlists de la bibliotheque Apple, rangees dans des sous-dossiers."""
         found: dict[str, dict[str, Any]] = {}
         folders = ["libraryfolder:f.4"]
@@ -217,7 +238,9 @@ class Catalogue:
         except SonosSessionExpired:
             raise
         except SonosError:
-            pass  # la bibliotheque ne doit pas empecher d'afficher le reste
+            if strict:
+                raise
+            # la bibliotheque ne doit pas empecher d'afficher le reste
         return list(found.values())
 
     async def search(self, query: str) -> list[dict[str, Any]]:

@@ -6,19 +6,38 @@
         "description": "Introduce tu cuenta de Sonos una sola vez para toda la casa. Se queda en Home Assistant y solo se usa para iniciar sesión en Sonos.",
         "data": {
           "email": "Correo electrónico de Sonos",
-          "password": "Contraseña de Sonos"
+          "password": "Contraseña de Sonos",
+          "keep_password": "Guardar la contraseña"
+        },
+        "data_description": {
+          "keep_password": "Activado: Home Assistant vuelve a iniciar sesión solo si la sesión de Sonos termina. La contraseña se guarda entonces sin cifrar en su configuración y en sus copias de seguridad. Desactivado: la contraseña no se guarda y Home Assistant la vuelve a pedir si la sesión termina."
         }
       },
       "reauth_confirm": {
         "title": "Contraseña de Sonos",
-        "description": "Sonos ha rechazado el inicio de sesión de {email}. Introduce la contraseña actual.",
+        "description": "Sonos pide que {email} vuelva a iniciar sesión. Introduce la contraseña actual.",
         "data": {
-          "password": "Contraseña de Sonos"
+          "password": "Contraseña de Sonos",
+          "keep_password": "Guardar la contraseña"
+        },
+        "data_description": {
+          "keep_password": "Activado: Home Assistant vuelve a iniciar sesión solo si la sesión de Sonos termina. La contraseña se guarda entonces sin cifrar en su configuración y en sus copias de seguridad. Desactivado: la contraseña no se guarda y Home Assistant la vuelve a pedir si la sesión termina."
+        }
+      },
+      "reconfigure": {
+        "title": "Contraseña de Sonos",
+        "description": "Introduce la contraseña de {email} para cambiarla o para elegir si Home Assistant la guarda.",
+        "data": {
+          "password": "Contraseña de Sonos",
+          "keep_password": "Guardar la contraseña"
+        },
+        "data_description": {
+          "keep_password": "Activado: Home Assistant vuelve a iniciar sesión solo si la sesión de Sonos termina. La contraseña se guarda entonces sin cifrar en su configuración y en sus copias de seguridad. Desactivado: la contraseña no se guarda y Home Assistant la vuelve a pedir si la sesión termina."
         }
       }
     },
     "error": {
-      "invalid_auth": "Sonos ha rechazado el inicio de sesión. Comprueba la dirección y la contraseña. La verificación en dos pasos no es compatible.",
+      "invalid_auth": "Sonos ha rechazado el inicio de sesión. Comprueba la dirección y la contraseña.",
       "cannot_connect": "No se puede acceder a Sonos o su página de inicio de sesión ha cambiado. El registro contiene los detalles.",
       "no_service": "Sesión iniciada, pero no hay ningún servicio compatible vinculado a tu sistema Sonos."
     },
@@ -94,6 +113,9 @@
     "not_started": {
       "message": "El altavoz ha recibido la música, pero la reproducción no ha empezado."
     },
+    "not_allowed": {
+      "message": "No tienes permiso para controlar este altavoz."
+    },
     "unknown_speaker": {
       "message": "Altavoz Sonos desconocido: {speakers}"
     },
@@ -102,6 +124,9 @@
     },
     "speaker_silent": {
       "message": "El altavoz no ha respondido ({error})."
+    },
+    "crossfade_unavailable": {
+      "message": "El fundido cruzado no está disponible con la música actual."
     },
     "queue_changed": {
       "message": "La cola ha cambiado mientras tanto. Inténtalo de nuevo."
@@ -160,8 +185,8 @@
       }
     },
     "play_playlist": {
-      "name": "Reproducir una playlist de Amazon Music",
-      "description": "Reproduce una de tus playlists en uno o varios altavoces Sonos.",
+      "name": "Reproducir una playlist por su nombre",
+      "description": "Reproduce una de tus playlists, o una playlist pública con exactamente ese nombre, en uno o varios altavoces Sonos.",
       "fields": {
         "entity_id": {
           "name": "Altavoces",
@@ -169,7 +194,7 @@
         },
         "playlist": {
           "name": "Playlist",
-          "description": "Nombre exacto, como en Amazon Music."
+          "description": "Nombre exacto, como en el servicio de música."
         },
         "shuffle": {
           "name": "Aleatorio",
@@ -186,6 +211,10 @@
         "ramp": {
           "name": "Subida del volumen",
           "description": "Tiempo, en segundos, para alcanzar ese volumen poco a poco. 0: de inmediato."
+        },
+        "service": {
+          "name": "Servicio",
+          "description": "Servicio de música en el que buscar. Vacío: todos, primero Amazon Music."
         }
       }
     },
@@ -228,16 +257,35 @@
         "station": "Emisora",
         "sonos_playlist": "Playlist de Sonos"
       }
+    },
+    "music_service": {
+      "options": {
+        "amazon_music": "Amazon Music",
+        "apple_music": "Apple Music",
+        "spotify": "Spotify",
+        "deezer": "Deezer"
+      }
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Sonos Catalogue",
+        "menu_options": {
+          "services": "Servicios que mostrar",
+          "diagnostics": "Archivo de diagnóstico"
+        }
+      },
+      "services": {
         "title": "Servicios que mostrar",
         "description": "Aquí solo aparecen los servicios compatibles vinculados en la app de Sonos.",
         "data": {
           "services": "Servicios"
         }
+      },
+      "diagnostics": {
+        "title": "Archivo de diagnóstico",
+        "description": "Haz clic en el archivo para descargarlo. Puede tardar unos segundos.\n\n{link}\n\nSolo se refiere a Sonos Catalogue: servicios vinculados, estructura de las respuestas de Sonos y modelos de tus altavoces. No incluye tu correo electrónico, tu contraseña, tus identificadores de cuenta, los nombres ni los títulos."
       }
     },
     "error": {

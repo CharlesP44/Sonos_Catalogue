@@ -10,6 +10,8 @@ const TEXTS = {
     "No presence sensor in Home Assistant": "Aucun capteur de présence dans Home Assistant",
     "No speaker in this group is available": "Aucune enceinte de ce groupe n'est disponible",
     "No speaker": "Aucune enceinte",
+    "No Sonos speaker found. Set up the Sonos integration of Home Assistant first.": "Aucune enceinte Sonos trouvée. Installez d'abord l'intégration Sonos de Home Assistant.",
+    "You are not allowed to control any Sonos speaker.": "Vous n'avez le droit de commander aucune enceinte Sonos.",
     "No schedule yet.": "Aucune programmation pour l'instant.",
     "Automatic": "Automatique",
     "More options": "Autres options",
@@ -142,6 +144,8 @@ const TEXTS = {
     "Whole home": "Toute la maison",
     "You will find it on the home page and in the Sonos app.": "Vous la retrouverez à l'accueil et dans l'app Sonos.",
     "A radio is playing: there is no queue.": "Une radio est en cours : il n'y a pas de file d'attente.",
+    "This music was started by another app or by voice: its queue is not available here.": "Cette musique a été lancée par une autre application ou à la voix : sa file d'attente n'est pas disponible ici.",
+    "You cannot move within this music: it was started by Alexa or another app.": "Impossible d'avancer dans cette musique : elle a été lancée par Alexa ou une autre application.",
     "Only once a day, at the first presence.": "Une seule fois par jour, à la première présence.",
     "Final volume": "Volume final",
     "Volume": "Volume",
@@ -263,6 +267,8 @@ const TEXTS = {
     "No presence sensor in Home Assistant": "No hay sensores de presencia en Home Assistant",
     "No speaker in this group is available": "No hay ningún altavoz disponible en este grupo",
     "No speaker": "Ningún altavoz",
+    "No Sonos speaker found. Set up the Sonos integration of Home Assistant first.": "No se ha encontrado ningún altavoz Sonos. Configura primero la integración Sonos de Home Assistant.",
+    "You are not allowed to control any Sonos speaker.": "No tienes permiso para controlar ningún altavoz Sonos.",
     "No schedule yet.": "Aún no hay programaciones.",
     "Automatic": "Automático",
     "More options": "Más opciones",
@@ -395,6 +401,8 @@ const TEXTS = {
     "Whole home": "Toda la casa",
     "You will find it on the home page and in the Sonos app.": "La encontrarás en la página de inicio y en la app de Sonos.",
     "A radio is playing: there is no queue.": "Está sonando una radio: no hay cola.",
+    "This music was started by another app or by voice: its queue is not available here.": "Esta música se inició desde otra aplicación o por voz: su cola no está disponible aquí.",
+    "You cannot move within this music: it was started by Alexa or another app.": "No se puede avanzar en esta música: la inició Alexa u otra aplicación.",
     "Only once a day, at the first presence.": "Solo una vez al día, con la primera presencia.",
     "Final volume": "Volumen final",
     "Volume": "Volumen",
@@ -516,6 +524,8 @@ const TEXTS = {
     "No presence sensor in Home Assistant": "Nessun sensore di presenza in Home Assistant",
     "No speaker in this group is available": "Nessun diffusore di questo gruppo è disponibile",
     "No speaker": "Nessun diffusore",
+    "No Sonos speaker found. Set up the Sonos integration of Home Assistant first.": "Nessun diffusore Sonos trovato. Configura prima l'integrazione Sonos di Home Assistant.",
+    "You are not allowed to control any Sonos speaker.": "Non sei autorizzato a controllare alcun diffusore Sonos.",
     "No schedule yet.": "Ancora nessuna programmazione.",
     "Automatic": "Automatico",
     "More options": "Altre opzioni",
@@ -648,6 +658,8 @@ const TEXTS = {
     "Whole home": "Tutta la casa",
     "You will find it on the home page and in the Sonos app.": "La troverai nella home e nell'app Sonos.",
     "A radio is playing: there is no queue.": "È in riproduzione una radio: non c'è una coda.",
+    "This music was started by another app or by voice: its queue is not available here.": "Questa musica è stata avviata da un'altra app o a voce: la sua coda non è disponibile qui.",
+    "You cannot move within this music: it was started by Alexa or another app.": "Impossibile spostarsi in questa musica: è stata avviata da Alexa o da un'altra app.",
     "Only once a day, at the first presence.": "Una sola volta al giorno, alla prima presenza.",
     "Final volume": "Volume finale",
     "Volume": "Volume",
@@ -796,3 +808,15 @@ export const reglages = (brut) => {
   if (!brut || typeof brut !== "object") return brut;
   return Object.fromEntries(Object.entries(brut).map(([k, v]) => [ANCIENS[k] || k, typeof v === "object" ? reglages(v) : v]));
 };
+
+/* Enceintes a montrer : celles de la carte, sinon toutes, mais jamais celles interdites a l'utilisateur. */
+export function enceintesPermises(accueil, config) {
+  const permises = accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom }));
+  const voulues = (config.enceintes || []).map((e) => (typeof e === "string" ? { entity: e } : e));
+  if (!voulues.length) return permises;
+  return accueil.restreint ? voulues.filter((e) => permises.some((x) => x.entity === e.entity)) : voulues;
+}
+
+export const sansEnceinte = (accueil) => (accueil.restreint
+  ? tr("You are not allowed to control any Sonos speaker.")
+  : tr("No Sonos speaker found. Set up the Sonos integration of Home Assistant first."));

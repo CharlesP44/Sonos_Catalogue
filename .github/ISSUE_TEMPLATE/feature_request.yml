@@ -4,6 +4,11 @@ title: "[FEATURE] "
 labels: ["enhancement"]
 
 body:
+  - type: markdown
+    attributes:
+      value: |
+        To ask for a new music service, please use the [music service request form](https://github.com/CharlesP44/Sonos_Catalogue/issues/new?template=music_service.yml) instead. This [guide](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md) explains how.
+
   - type: textarea
     id: idea
     attributes:

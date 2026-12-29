@@ -4,7 +4,7 @@ Unofficial integration that brings the music catalogues linked to your Sonos sys
 
 Browse your playlists, search for a track or a station and play it on your speakers without leaving Home Assistant.
 
-[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/CharlesP44) [![Version](https://img.shields.io/github/v/release/CharlesP44/Sonos_Catalogue)](https://github.com/CharlesP44/Sonos_Catalogue/releases) [![Downloads](https://img.shields.io/github/downloads/CharlesP44/Sonos_Catalogue/total?label=downloads)](https://github.com/CharlesP44/Sonos_Catalogue/releases) [![HACS Validation](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hacs.yml/badge.svg)](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hacs.yml) [![HassFest Validation](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hassfest.yml/badge.svg)](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hassfest.yml)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/CharlesP44) [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/CharlesP44) [![Version](https://img.shields.io/github/v/release/CharlesP44/Sonos_Catalogue)](https://github.com/CharlesP44/Sonos_Catalogue/releases) [![Downloads](https://img.shields.io/github/downloads/CharlesP44/Sonos_Catalogue/total?label=downloads)](https://github.com/CharlesP44/Sonos_Catalogue/releases) [![HACS Validation](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hacs.yml/badge.svg)](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hacs.yml) [![HassFest Validation](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hassfest.yml/badge.svg)](https://github.com/CharlesP44/Sonos_Catalogue/actions/workflows/hassfest.yml)
 
 ![Sonos Catalogue Player, Glassy theme](images/player-glassy.png)
 
@@ -69,7 +69,9 @@ It then grew beyond that first need: the main music services are now supported (
 | **Sonos Radio** | – | ✅ | ✅ |
 | **TuneIn** | – | ✅ | ✅ |
 
-Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. Other services are not supported. TuneIn shows live radio stations only, not podcasts or genre folders.
+Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. TuneIn shows live radio stations only, not podcasts or genre folders.
+
+Is your music service missing? **[Read how to request it](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md)**: no technical knowledge is needed.
 
 ---
 
@@ -80,7 +82,7 @@ Only the services **already linked in the Sonos app** are shown. A service linke
 
 -   Home Assistant **2026.12** or later.
 -   The official [Sonos](https://www.home-assistant.io/integrations/sonos/) integration, already set up.
--   A Sonos account **without two-factor authentication** (it is not supported).
+-   A Sonos account (email address and password).
 
 ### From the Marketplace
 
@@ -88,7 +90,7 @@ Since Home Assistant 2026.11, the built-in Marketplace (`Settings > Marketplace`
 
 [![Open in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=CharlesP44&repository=Sonos_Catalogue&category=integration)
 
-1.  Click the button above. If the repository is not in the catalogue yet, add it with its address: `https://github.com/CharlesP44/Sonos_Catalogue`.
+1.  Click the button above, or search for `Sonos Catalogue` in the Marketplace.
 2.  Click `Install`, then restart Home Assistant if it asks you to.
 3.  In `Settings > Devices & services`, add `Sonos Catalogue` and enter your Sonos account.
 <!-- ha-marketplace:exclude-end -->
@@ -100,6 +102,11 @@ In `Settings > Devices & services > Sonos Catalogue > Configure`, clear the serv
 ## 🎵 The cards
 
 Five cards are included. They load by themselves: there is no resource to declare. In your dashboard, choose `Add card`, then search for `Sonos Catalogue`.
+
+> [!NOTE]
+> The tile of the **Sonos Catalogue device** is not the player: it only shows the state of the connection and your playlists. If you see a small tile with the logo and no controls, add one of the cards below instead. You can also choose `Manual` and paste its type, for example `type: custom:sonos-catalogue-player`.
+
+The cards find your speakers through the official [Sonos](https://www.home-assistant.io/integrations/sonos/) integration, which must be set up first.
 
 | Card | Type | Best for |
 | :--- | :--- | :--- |
@@ -140,6 +147,21 @@ groups:
 | `animated_background` | `true` | Animated background based on the artwork. |
 
 Only Home Assistant administrators can create schedules on the automatic music page.
+
+### One player per room
+
+To give a room its own player, for example a child's bedroom, list only its speaker:
+
+```yaml
+type: custom:sonos-catalogue-player
+speakers:
+  - entity: media_player.kids_room
+    name: Emma's room
+```
+
+Put each player in its own view, then choose who sees it in the **Visibility** tab of the view settings. Pinned items, presets and saved groups belong to each Home Assistant user. The music services and the recently played list are shared, as they come from the same Sonos account.
+
+This only changes what is shown: it is not a parental control.
 
 ### Sonos Catalogue Player Mini
 
@@ -216,7 +238,7 @@ speakers:
 
 | Action | Purpose |
 | :--- | :--- |
-| `sonos_catalogue.play_playlist` | Plays one of your Amazon Music playlists, by name. |
+| `sonos_catalogue.play_playlist` | Plays a playlist by name: one of yours, or a public one. |
 | `sonos_catalogue.play_station` | Finds a Sonos Radio or TuneIn station by name and plays it. |
 | `sonos_catalogue.play` | Plays one specific item (used by automatic music). |
 
@@ -231,6 +253,10 @@ data:
   volume: 20
   ramp: 300
 ```
+
+`play_playlist` works with Amazon Music, Apple Music, Spotify and Deezer. It looks in your own playlists first, then for a public playlist with exactly the same name. If two services have a playlist with that name, choose one with `service`: `amazon_music`, `apple_music`, `spotify` or `deezer`.
+
+Some shared Amazon Music playlists reach Sonos without any track, although they play in the Amazon Music app. When you start one, from an action or from the cards, the integration plays a public copy with exactly the same name. Its tracks can differ a little.
 
 ```yaml
 action: sonos_catalogue.play_station
@@ -251,17 +277,38 @@ Several speakers in `entity_id` are grouped automatically.
 | **Connection** | Whether the Sonos account is connected, with the last check, the last error and the version. |
 | **Session end** | When the current session expires. It is renewed automatically. |
 | **Playlists** | Number of Amazon Music playlists, with their list as an attribute. |
-| **Test connection** (button) | Signs in again to check the account. |
+| **Test connection** (button) | Signs in again to check the account, or renews the session if the password is not kept. |
 
 ## 🔒 Stored data
 
-The integration keeps the email address and password of the Sonos account in the Home Assistant configuration (`/config/.storage`, not encrypted), so that it can sign in again when the session expires. Protect access to that folder and to your backups. The credentials are only sent to Sonos.
+The credentials are only sent to Sonos. You choose what happens to the password with **Keep the password**, when you add the integration:
+
+| Keep the password | What is stored | If the Sonos session ends |
+| :--- | :--- | :--- |
+| **On** (default) | Email address, session and password. | Home Assistant signs in again by itself. |
+| **Off** | Email address and session only. | Home Assistant asks you for the password again. |
+
+The session is renewed automatically 4 times a day. It can still end, for example if Home Assistant stays off for more than 10 days.
+
+To change your choice later: `Settings > Devices & services > Sonos Catalogue`, then `Reconfigure` in the ⋮ menu. Backups made before that may still contain the password.
+
+Everything is stored in the Home Assistant configuration (`/config/.storage`), **which is not encrypted**. Protect access to that folder and to your backups: even without the password, the session gives access to the Sonos web player.
+
+## 🩺 Diagnostics
+
+To report a problem or an unsupported service, download the diagnostics file: `Settings > Devices & services > Sonos Catalogue`, then `Configure` (⚙️) and `Diagnostics file`.
+
+The file only concerns Sonos Catalogue. It lists the services linked to your Sonos system, supported or not, and the **structure** of the answers from Sonos: field names and types, without titles, names or addresses. Your email address, password, session and account identifiers are never included. It also contains your Home Assistant version, and the models and software versions of your speakers, without their names.
+
+To ask for a new music service, follow the **[step-by-step guide](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md)**, then use the **[music service request form](https://github.com/CharlesP44/Sonos_Catalogue/issues/new?template=music_service.yml)**.
 
 ## ⚠️ Good to know
 
 -   The catalogue comes from the play.sonos.com website, which has no documented public interface for this use. **A change at Sonos can break the integration** until an update is released.
+-   Sonos does not currently offer two-factor authentication for its accounts, so there is nothing to set up. If Sonos adds it one day, the integration will have to be updated.
 -   Service logos and artwork are loaded from the servers of Sonos and of the music services.
 -   Playback is controlled directly on your speakers, over your local network.
+-   A Home Assistant user who may only control certain speakers sees and controls only those in the cards.
 
 ---
 
@@ -275,9 +322,10 @@ This integration is a personal project maintained in my free time. If you find a
 
 ## ☕ Support
 
-If you enjoy this integration and want to support its development, you can sponsor me on GitHub (the "Sponsor" button at the top of the repository page). Your support is greatly appreciated.
+I develop this integration in my free time. If you find it useful, you can support me:
 
-[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/CharlesP44)
+- [Ko-fi](https://ko-fi.com/CharlesP44): no GitHub account needed
+- [GitHub Sponsors](https://github.com/sponsors/CharlesP44): with a GitHub account
 
 Thank you! 🙏
 

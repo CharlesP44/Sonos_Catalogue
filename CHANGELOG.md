@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.4.0
+
+### 🎵 Is your music service missing?
+
+You can now help to add it, in 3 steps:
+
+1. Add the service in the **Sonos app**, and check that it plays music.
+2. In Home Assistant, download the file from `Settings > Devices & services > Sonos Catalogue > Configure > Diagnostics file`.
+3. Drop this file in the **[music service request form](https://github.com/CharlesP44/Sonos_Catalogue/issues/new?template=music_service.yml)**.
+
+**[Read the step-by-step guide](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md)**: it also explains what the file contains, and what happens next.
+
+### New
+
+- **Your password no longer has to be stored.** Turn off **Keep the password** when you add the integration, or later with `Reconfigure`. The session keeps renewing itself, and Home Assistant asks for the password again only if the session ends.
+- **Diagnostics**: `Configure > Diagnostics file` gives a file, limited to this integration, that lists the linked services, supported or not, and the structure of the answers from Sonos. For a service that is not supported, it also opens a few folders, down to something that can be played. Credentials, session, account identifiers, names and titles are left out. The models of your speakers are included, without their names.
+- **Music service requests**: a [guide](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md) and a dedicated form on GitHub to ask for a service that is not supported yet.
+- **Play any playlist by name**: the `play_playlist` action now works with Apple Music, Spotify and Deezer too, and with public playlists. A new optional `service` field chooses where to look.
+- **Reconfigure**: change the Sonos password without removing the integration.
+
+### Fixed
+
+- **User permissions**: a user limited to certain speakers in Home Assistant can no longer see or control the others through the cards and the actions. Automations work as before.
+- **Updated cards**: browsers and the mobile app load the new cards right after an update, without clearing their cache.
+- **Moving within a track**: when the speaker does not allow it, for example with music started by Alexa, a message says so.
+- **Music started by Alexa**: when the speaker gives no title, the cards show the source, for example Alexa, and play and pause work, instead of "Nothing playing". The queue no longer shows older tracks that are not the ones playing.
+- **No speaker found**: the cards now say so, and that the Sonos integration must be set up first, instead of staying empty.
+- **Empty playlists**: some shared Amazon Music playlists reach Sonos without any track. The integration now plays another copy with the same name, if there is one.
+- **Crossfade**: the button is hidden when the sound comes from the TV, a line-in, AirPlay or Spotify Connect. If the speaker refuses it, for example with music started by Alexa, a clear message explains why.
+
+Nothing changes for existing installations until you use `Reconfigure`: the password stays stored as before.
+
 ## 1.3.0
 
 **First public release.** Sonos Catalogue brings the music catalogues linked to your Sonos system into Home Assistant, with a real music player for your dashboards.

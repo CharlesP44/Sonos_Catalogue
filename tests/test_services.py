@@ -1,5 +1,6 @@
 """Services de musique lies, retires ou en panne."""
 
+from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -7,9 +8,10 @@ from homeassistant.setup import async_setup_component
 import pytest
 from yarl import URL
 
+from custom_components.sonos_catalogue import _fingerprint
 from custom_components.sonos_catalogue.catalogue import AMAZON, APPLE, RADIO
 from custom_components.sonos_catalogue.actions import _speakers
-from custom_components.sonos_catalogue.const import DOMAIN
+from custom_components.sonos_catalogue.const import CARDS, DOMAIN, TEXTS
 
 
 async def ask(hass, hass_ws_client, command, **fields):
@@ -109,3 +111,23 @@ async def test_queue_art(hass, aioclient_mock, ready, hass_ws_client, hass_clien
     assert shown.status == 200
     assert await shown.read() == b"img"
     assert (await client.get(f"/api/{DOMAIN}/pochette/{speaker}?u=/getaa?s=1")).status == 401
+
+
+async def test_card_addresses(hass, ready, hass_client_no_auth):
+    """Les cartes et leurs textes sont servis depuis le meme dossier."""
+    addresses = [u for u in hass.data[DATA_EXTRA_MODULE_URL].urls if u.startswith(f"/{DOMAIN}/")]
+    assert sorted(a.rsplit("/", 1)[1] for a in addresses) == sorted(CARDS)
+    client = await hass_client_no_auth()
+    folder = addresses[0].rsplit("/", 1)[0]
+    for name in (*CARDS, TEXTS):
+        assert (await client.get(f"{folder}/{name}")).status == 200
+
+
+def test_fingerprint_follows_the_content(tmp_path):
+    """Une carte modifiee change d'adresse, meme sans changer de version."""
+    file = tmp_path / "card.js"
+    file.write_text("a")
+    before = _fingerprint([file])
+    assert before == _fingerprint([file])
+    file.write_text("b")
+    assert before != _fingerprint([file])

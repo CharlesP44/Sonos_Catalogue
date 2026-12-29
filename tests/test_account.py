@@ -2,8 +2,10 @@
 
 import base64
 import json
+from types import SimpleNamespace
 
 import pytest
+from soco.exceptions import SoCoUPnPException
 
 from custom_components.sonos_catalogue import player
 from custom_components.sonos_catalogue.catalogue import AMAZON
@@ -100,3 +102,85 @@ async def test_playing(hass, sonos, ready, hass_ws_client, monkeypatch):
     answer = await ask(hass, hass_ws_client, "fondu", enceinte=speaker, actif=True)
     assert answer["result"] == {"fondu": True}
     assert fades == [True]
+
+
+class FakeLeader:
+    """Une enceinte qui joue une adresse donnee."""
+
+    def __init__(self, uri="x-rincon-queue:R#0", refusal=None):
+        self.group = SimpleNamespace(coordinator=self)
+        self.avTransport = SimpleNamespace(GetMediaInfo=lambda args: {"CurrentURI": uri})
+        self.refusal = refusal
+        self.value = True
+
+    @property
+    def cross_fade(self):
+        return self.value
+
+    @cross_fade.setter
+    def cross_fade(self, wanted):
+        if self.refusal:
+            raise SoCoUPnPException("refused", self.refusal, "")
+        self.value = wanted
+
+
+@pytest.mark.parametrize(
+    ("uri", "found"),
+    [
+        ("x-rincon-queue:R#0", True),
+        ("x-sonosapi-radio:sonos%3a1?sid=303", True),
+        ("x-sonos-htastream:R:spdif", None),
+        ("x-rincon-stream:R", None),
+        ("x-sonos-vli:R:2,airplay:1", None),
+    ],
+)
+def test_crossfade_depends_on_the_source(monkeypatch, uri, found):
+    monkeypatch.setattr(player, "connect", lambda ips: [FakeLeader(uri)])
+    assert player.crossfade("ip") is found
+
+
+async def test_crossfade_refused(hass, sonos, ready, hass_ws_client, monkeypatch, caplog):
+    speaker = add_speaker(hass, ready)
+    leader = FakeLeader(refusal="712")
+    monkeypatch.setattr(player, "connect", lambda ips: [leader])
+    answer = await ask(hass, hass_ws_client, "fondu", enceinte=speaker, actif=False)
+    assert answer["error"]["translation_key"] == "crossfade_unavailable"
+    assert "refused by the speaker" not in caplog.text
+    leader.refusal = "501"  # une vraie panne reste signalee comme telle
+    answer = await ask(hass, hass_ws_client, "fondu", enceinte=speaker, actif=False)
+    assert answer["error"]["translation_key"] == "speaker_silent"
+    leader.refusal = None
+    answer = await ask(hass, hass_ws_client, "fondu", enceinte=speaker, actif=False)
+    assert answer["result"] == {"fondu": False}
+
+
+@pytest.mark.parametrize(
+    ("uri", "elsewhere"),
+    [("x-rincon-queue:R#0", False), ("x-rincon-queue:R#12", True), ("x-sonos-htastream:R:spdif", False)],
+)
+def test_queue_of_another_app(monkeypatch, uri, elsewhere):
+    """Alexa plays from its own queue: the tracks of ours are not the ones playing."""
+
+    class Queue(list):
+        total_matches = 1
+
+    speaker = FakeLeader(uri)
+    speaker.get_queue = lambda start, count: Queue([SimpleNamespace(title="As", creator="Sunset")])
+    monkeypatch.setattr(player, "connect", lambda ips: [speaker])
+    found = player.read_queue("192.0.2.1", 0, 5)
+    assert found.get("ailleurs", False) is elsewhere
+    assert [t["titre"] for t in found["titres"]] == ([] if elsewhere else ["As"])
+
+
+@pytest.mark.parametrize(
+    ("actions", "possible"),
+    [(["Set", "Stop", "Pause", "Play", "SeekTime", "Next"], True), (["Set", "Pause", "SeekTrackNr"], False)],
+)
+async def test_moving_within_a_track(hass, sonos, ready, hass_ws_client, monkeypatch, actions, possible):
+    """Alexa's music cannot be moved: the card must be able to say so."""
+    speaker = add_speaker(hass, ready)
+    leader = FakeLeader()
+    leader.available_actions = actions
+    monkeypatch.setattr(player, "connect", lambda ips: [leader])
+    answer = await ask(hass, hass_ws_client, "avance", enceinte=speaker)
+    assert answer["result"] == {"possible": possible}

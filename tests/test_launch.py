@@ -12,9 +12,9 @@ import pytest
 from soco.exceptions import SoCoUPnPException
 
 from custom_components.sonos_catalogue import player
-from custom_components.sonos_catalogue.actions import Launcher
+from custom_components.sonos_catalogue.actions import LAUNCHER, Launcher
 from custom_components.sonos_catalogue.catalogue import APPLE, RADIO, Catalogue
-from custom_components.sonos_catalogue.const import DOMAIN, VERSION
+from custom_components.sonos_catalogue.const import DOMAIN
 from custom_components.sonos_catalogue.logos import LOGOS, fetch_logos
 
 from .test_services import add_speaker, ask
@@ -304,7 +304,7 @@ def test_card_texts():
             assert sorted(re.findall(r"\{\w+\}", key)) == sorted(re.findall(r"\{\w+\}", value)), key
     for name in ("sonos-catalogue-card.js", "sonos-catalogue-lecteur.js"):
         card = (FOLDER / "frontend" / name).read_text(encoding="utf-8")
-        assert f"sonos-catalogue-i18n.js?v={VERSION}" in card
+        assert 'from "./sonos-catalogue-i18n.js";' in card  # meme dossier, donc meme empreinte
         used = {json.loads(f'"{t}"') for t in re.findall(r'\btr\("((?:[^"\\]|\\.)*)"', card)}
         assert used <= known["fr"].keys()
 
@@ -327,3 +327,92 @@ async def test_logo_list(hass, aioclient_mock):
     aioclient_mock.clear_requests()
     aioclient_mock.get(LOGOS, exc=TimeoutError)
     assert await fetch_logos(http) == {}
+
+
+@pytest.fixture
+def copies(monkeypatch, speaker):
+    """Une playlist vide pour Sonos, et d'autres exemplaires trouves par la recherche."""
+    found = {"sizes": {"vide": 0, "petit": 12, "grand": 40, "autre": 90}, "searches": 0}
+    accept = speaker.AddURIToQueue
+
+    def add(args, timeout=None):
+        if "vide" in dict(args)["EnqueuedURI"]:
+            speaker.orders.append(dict(args)["EnqueuedURI"])
+            raise SoCoUPnPException("vide", "800", "")
+        return accept(args, timeout)
+
+    async def pages(self, kind, object_id, offset, count):
+        total = found["sizes"][object_id]
+        ids = range(offset, min(offset + count, total))
+        return [{"id": f"song:{n}", "titre": str(n)} for n in ids], offset + len(ids), total
+
+    async def tracks(self, kind, object_id):
+        return [{"id": f"song:{n}", "titre": str(n)} for n in range(found["sizes"][object_id])]
+
+    async def search(self, query):
+        found["searches"] += 1
+        names = {"vide": "Lounge", "petit": "Lounge", "grand": "lounge ", "autre": "Lounge 2"}
+        items = [{"type": "playlist", "id": key, "titre": name} for key, name in names.items()]
+        return [{"titre": "Playlists", "items": items}]
+
+    monkeypatch.setattr(speaker, "AddURIToQueue", add)
+    monkeypatch.setattr(Catalogue, "tracks_page", pages)
+    monkeypatch.setattr(Catalogue, "tracks", tracks)
+    monkeypatch.setattr(Catalogue, "search", search)
+    return found
+
+
+async def test_empty_playlist_uses_the_fullest_copy(hass, room, speaker, copies):
+    await play(hass, room, "vide", title="Lounge")
+    assert [order.split("?")[0][-5:] for order in speaker.orders] == ["cvide", "grand"]
+    assert speaker.playing == speaker.queue[0]
+
+
+async def test_full_playlist_does_not_search(hass, room, speaker, copies):
+    await play(hass, room, "petit", title="Lounge")
+    assert copies["searches"] == 0
+
+
+@pytest.mark.parametrize("title", ["Lounge", "", "Inconnue"])
+async def test_no_full_copy(hass, room, speaker, copies, title):
+    copies["sizes"] = dict.fromkeys(copies["sizes"], 0)
+    with pytest.raises(HomeAssistantError) as caught:
+        await play(hass, room, "vide", title=title)
+    assert caught.value.translation_key == "nothing_to_play"
+
+
+async def test_empty_playlist_added_to_the_queue(hass, room, speaker, copies, hass_ws_client):
+    speaker.source = "x-rincon-queue:"
+    answer = await ask(
+        hass,
+        hass_ws_client,
+        "lire",
+        enceintes=[room],
+        service=APPLE,
+        element={"type": "playlist", "id": "vide", "titre": "Lounge"},
+        mode="ajouter",
+    )
+    assert answer["result"] == {"titres": 40}
+
+
+async def test_newer_choice_wins_over_a_copy(hass, room, speaker, copies, monkeypatch):
+    """Un autre choix fait pendant la recherche n'est pas remplace par l'exemplaire trouve."""
+    searching, resume = asyncio.Event(), asyncio.Event()
+    search = Catalogue.search
+
+    async def slow(self, query):
+        searching.set()
+        await resume.wait()
+        return await search(self, query)
+
+    monkeypatch.setattr(Catalogue, "search", slow)
+    first = hass.async_create_task(play(hass, room, "vide", title="Lounge"))
+    await searching.wait()
+    second = hass.async_create_task(play(hass, room, "petit"))
+    for _ in range(100):  # laisser le second choix s'enregistrer
+        await asyncio.sleep(0)
+    assert hass.data[LAUNCHER]._count == 2
+    resume.set()
+    await asyncio.gather(first, second)
+    assert not any("grand" in order for order in speaker.orders)
+    assert "petit" in speaker.orders[-1]

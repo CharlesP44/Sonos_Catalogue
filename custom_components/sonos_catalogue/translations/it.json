@@ -6,19 +6,38 @@
         "description": "Inserisci il tuo account Sonos una sola volta, per tutta la casa. Resta in Home Assistant e serve solo per accedere a Sonos.",
         "data": {
           "email": "Indirizzo email Sonos",
-          "password": "Password Sonos"
+          "password": "Password Sonos",
+          "keep_password": "Conserva la password"
+        },
+        "data_description": {
+          "keep_password": "Attivo: Home Assistant accede di nuovo da solo se la sessione Sonos termina. La password viene quindi salvata senza crittografia nella configurazione e nei backup. Disattivo: la password non viene salvata e Home Assistant la richiede se la sessione termina."
         }
       },
       "reauth_confirm": {
         "title": "Password Sonos",
-        "description": "Sonos ha rifiutato l'accesso di {email}. Inserisci la password attuale.",
+        "description": "Sonos richiede un nuovo accesso di {email}. Inserisci la password attuale.",
         "data": {
-          "password": "Password Sonos"
+          "password": "Password Sonos",
+          "keep_password": "Conserva la password"
+        },
+        "data_description": {
+          "keep_password": "Attivo: Home Assistant accede di nuovo da solo se la sessione Sonos termina. La password viene quindi salvata senza crittografia nella configurazione e nei backup. Disattivo: la password non viene salvata e Home Assistant la richiede se la sessione termina."
+        }
+      },
+      "reconfigure": {
+        "title": "Password Sonos",
+        "description": "Inserisci la password di {email} per cambiarla o per scegliere se Home Assistant la conserva.",
+        "data": {
+          "password": "Password Sonos",
+          "keep_password": "Conserva la password"
+        },
+        "data_description": {
+          "keep_password": "Attivo: Home Assistant accede di nuovo da solo se la sessione Sonos termina. La password viene quindi salvata senza crittografia nella configurazione e nei backup. Disattivo: la password non viene salvata e Home Assistant la richiede se la sessione termina."
         }
       }
     },
     "error": {
-      "invalid_auth": "Sonos ha rifiutato l'accesso. Controlla l'indirizzo e la password. L'autenticazione a due fattori non è supportata.",
+      "invalid_auth": "Sonos ha rifiutato l'accesso. Controlla l'indirizzo e la password.",
       "cannot_connect": "Sonos non è raggiungibile o la sua pagina di accesso è cambiata. I dettagli sono nel registro.",
       "no_service": "Accesso riuscito, ma nessun servizio supportato è collegato al tuo sistema Sonos."
     },
@@ -94,6 +113,9 @@
     "not_started": {
       "message": "Il diffusore ha ricevuto la musica, ma la riproduzione non è partita."
     },
+    "not_allowed": {
+      "message": "Non sei autorizzato a controllare questo diffusore."
+    },
     "unknown_speaker": {
       "message": "Diffusore Sonos sconosciuto: {speakers}"
     },
@@ -102,6 +124,9 @@
     },
     "speaker_silent": {
       "message": "Il diffusore non ha risposto ({error})."
+    },
+    "crossfade_unavailable": {
+      "message": "La dissolvenza incrociata non è disponibile con la musica in corso."
     },
     "queue_changed": {
       "message": "Nel frattempo la coda è cambiata. Riprova."
@@ -160,8 +185,8 @@
       }
     },
     "play_playlist": {
-      "name": "Riproduci una playlist di Amazon Music",
-      "description": "Riproduce una delle tue playlist su uno o più diffusori Sonos.",
+      "name": "Riproduci una playlist per nome",
+      "description": "Riproduce una delle tue playlist, o una playlist pubblica con esattamente questo nome, su uno o più diffusori Sonos.",
       "fields": {
         "entity_id": {
           "name": "Diffusori",
@@ -169,7 +194,7 @@
         },
         "playlist": {
           "name": "Playlist",
-          "description": "Nome esatto, come in Amazon Music."
+          "description": "Nome esatto, come nel servizio musicale."
         },
         "shuffle": {
           "name": "Casuale",
@@ -186,6 +211,10 @@
         "ramp": {
           "name": "Aumento del volume",
           "description": "Tempo, in secondi, per raggiungere gradualmente quel volume. 0: subito."
+        },
+        "service": {
+          "name": "Servizio",
+          "description": "Servizio musicale in cui cercare. Vuoto: tutti, prima Amazon Music."
         }
       }
     },
@@ -228,16 +257,35 @@
         "station": "Stazione",
         "sonos_playlist": "Playlist Sonos"
       }
+    },
+    "music_service": {
+      "options": {
+        "amazon_music": "Amazon Music",
+        "apple_music": "Apple Music",
+        "spotify": "Spotify",
+        "deezer": "Deezer"
+      }
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Sonos Catalogue",
+        "menu_options": {
+          "services": "Servizi da mostrare",
+          "diagnostics": "File di diagnostica"
+        }
+      },
+      "services": {
         "title": "Servizi da mostrare",
         "description": "Qui compaiono solo i servizi supportati e collegati nell'app Sonos.",
         "data": {
           "services": "Servizi"
         }
+      },
+      "diagnostics": {
+        "title": "File di diagnostica",
+        "description": "Fai clic sul file per scaricarlo. Può richiedere qualche secondo.\n\n{link}\n\nRiguarda solo Sonos Catalogue: servizi collegati, struttura delle risposte di Sonos e modelli dei tuoi altoparlanti. Non contiene il tuo indirizzo e-mail, la password, gli identificativi dell'account, i nomi e i titoli."
       }
     },
     "error": {
