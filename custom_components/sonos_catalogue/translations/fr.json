@@ -113,6 +113,9 @@
     "not_started": {
       "message": "L'enceinte a reçu la musique, mais la lecture n'a pas démarré."
     },
+    "not_allowed": {
+      "message": "Vous n'avez pas le droit de commander cette enceinte."
+    },
     "unknown_speaker": {
       "message": "Enceinte Sonos inconnue : {speakers}"
     },

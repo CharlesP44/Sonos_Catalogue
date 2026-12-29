@@ -113,6 +113,9 @@
     "not_started": {
       "message": "Il diffusore ha ricevuto la musica, ma la riproduzione non è partita."
     },
+    "not_allowed": {
+      "message": "Non sei autorizzato a controllare questo diffusore."
+    },
     "unknown_speaker": {
       "message": "Diffusore Sonos sconosciuto: {speakers}"
     },

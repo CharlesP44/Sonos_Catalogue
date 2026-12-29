@@ -11,6 +11,7 @@ const TEXTS = {
     "No speaker in this group is available": "Aucune enceinte de ce groupe n'est disponible",
     "No speaker": "Aucune enceinte",
     "No Sonos speaker found. Set up the Sonos integration of Home Assistant first.": "Aucune enceinte Sonos trouvée. Installez d'abord l'intégration Sonos de Home Assistant.",
+    "You are not allowed to control any Sonos speaker.": "Vous n'avez le droit de commander aucune enceinte Sonos.",
     "No schedule yet.": "Aucune programmation pour l'instant.",
     "Automatic": "Automatique",
     "More options": "Autres options",
@@ -267,6 +268,7 @@ const TEXTS = {
     "No speaker in this group is available": "No hay ningún altavoz disponible en este grupo",
     "No speaker": "Ningún altavoz",
     "No Sonos speaker found. Set up the Sonos integration of Home Assistant first.": "No se ha encontrado ningún altavoz Sonos. Configura primero la integración Sonos de Home Assistant.",
+    "You are not allowed to control any Sonos speaker.": "No tienes permiso para controlar ningún altavoz Sonos.",
     "No schedule yet.": "Aún no hay programaciones.",
     "Automatic": "Automático",
     "More options": "Más opciones",
@@ -523,6 +525,7 @@ const TEXTS = {
     "No speaker in this group is available": "Nessun diffusore di questo gruppo è disponibile",
     "No speaker": "Nessun diffusore",
     "No Sonos speaker found. Set up the Sonos integration of Home Assistant first.": "Nessun diffusore Sonos trovato. Configura prima l'integrazione Sonos di Home Assistant.",
+    "You are not allowed to control any Sonos speaker.": "Non sei autorizzato a controllare alcun diffusore Sonos.",
     "No schedule yet.": "Ancora nessuna programmazione.",
     "Automatic": "Automatico",
     "More options": "Altre opzioni",
@@ -805,3 +808,15 @@ export const reglages = (brut) => {
   if (!brut || typeof brut !== "object") return brut;
   return Object.fromEntries(Object.entries(brut).map(([k, v]) => [ANCIENS[k] || k, typeof v === "object" ? reglages(v) : v]));
 };
+
+/* Enceintes a montrer : celles de la carte, sinon toutes, mais jamais celles interdites a l'utilisateur. */
+export function enceintesPermises(accueil, config) {
+  const permises = accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom }));
+  const voulues = (config.enceintes || []).map((e) => (typeof e === "string" ? { entity: e } : e));
+  if (!voulues.length) return permises;
+  return accueil.restreint ? voulues.filter((e) => permises.some((x) => x.entity === e.entity)) : voulues;
+}
+
+export const sansEnceinte = (accueil) => (accueil.restreint
+  ? tr("You are not allowed to control any Sonos speaker.")
+  : tr("No Sonos speaker found. Set up the Sonos integration of Home Assistant first."));

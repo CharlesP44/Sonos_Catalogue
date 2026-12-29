@@ -113,6 +113,9 @@
     "not_started": {
       "message": "The speaker received the music but did not start playing."
     },
+    "not_allowed": {
+      "message": "You are not allowed to control this speaker."
+    },
     "unknown_speaker": {
       "message": "Unknown Sonos speaker: {speakers}"
     },

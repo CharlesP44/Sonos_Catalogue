@@ -1,4 +1,4 @@
-import { expliquer, langue, logo, nombre, parler, pourcent, reglages, tr } from "./sonos-catalogue-i18n.js";
+import { expliquer, langue, logo, nombre, parler, pourcent, reglages, tr, enceintesPermises, sansEnceinte } from "./sonos-catalogue-i18n.js";
 /* Sonos Catalogue : lecteur plein ecran pour Home Assistant.
    Utilise les commandes sonos_catalogue/* pour le catalogue et les actions
    media_player / sonos de Home Assistant pour le reste. */
@@ -507,7 +507,7 @@ class SonosCatalogueLecteur extends HTMLElement {
     try { this._accueil = await this._ws("accueil"); } catch (e) {
       return this._message(this._panneDe(e, tr("Catalogue unavailable")), () => this._charger());
     }
-    if (!this._enceintes.length) this._enceintes = this._accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom }));
+    this._enceintes = enceintesPermises(this._accueil, this._config);
     if (this._sansEnceinte(this._page)) return;
     const ids = this._enceintes.map((e) => e.entity);
     const garde = lireMem("enceinte");
@@ -1574,7 +1574,7 @@ class SonosCatalogueLecteur extends HTMLElement {
   _sansEnceinte(boite) {
     if (this._enceintes.length) return false;
     const avant = [...boite.childNodes];
-    boite.replaceChildren(this._vide(tr("No Sonos speaker found. Set up the Sonos integration of Home Assistant first."), () => { boite.replaceChildren(...avant); this._charger(); }));
+    boite.replaceChildren(this._vide(sansEnceinte(this._accueil), () => { boite.replaceChildren(...avant); this._charger(); }));
     return true;
   }
 
@@ -1857,7 +1857,10 @@ class SonosCatalogueMini extends SonosCatalogueLecteur {
     try {
       this._accueil = await this._ws("accueil");
       this._service = this._accueil.services[0];
-      if (!this._enceintes.length) { this._enceintes = this._accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom })); if (this._sansEnceinte(this._app)) return; choisir(); } else this._actualiser();
+      const avant = this._enceintes.length;
+      this._enceintes = enceintesPermises(this._accueil, this._config);
+      if (this._sansEnceinte(this._app)) return;
+      if (this._enceintes.length === avant) this._actualiser(); else choisir();
     } catch (e) { this._panne = this._panneDe(e, tr("Catalogue unavailable")); this._panneCatalogue = true; }
     Promise.all([this._chargerSonos(), this._chargerCompte()]).then(() => { if (this._volet === "musique") this._dessinerMusique(); });
     if (this._volet === "musique") this._dessinerMusique();
@@ -2087,7 +2090,10 @@ class SonosCatalogueCarte extends SonosCatalogueLecteur {
     try {
       this._accueil = await this._ws("accueil");
       this._service = this._accueil.services[0];
-      if (!this._enceintes.length) { this._enceintes = this._accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom })); if (this._sansEnceinte(this._app)) return; choisir(); } else this._actualiser();
+      const avant = this._enceintes.length;
+      this._enceintes = enceintesPermises(this._accueil, this._config);
+      if (this._sansEnceinte(this._app)) return;
+      if (this._enceintes.length === avant) this._actualiser(); else choisir();
     } catch (e) { if (!this._enceintes.length) this._corps?.replaceChildren(el("div", { class: "vide" }, this._panneDe(e, tr("Catalogue unavailable")))); }
   }
 

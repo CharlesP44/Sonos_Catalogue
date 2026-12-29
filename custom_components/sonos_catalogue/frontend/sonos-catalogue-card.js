@@ -1,4 +1,4 @@
-import { expliquer, logo, nombre, parler, reglages, tr } from "./sonos-catalogue-i18n.js";
+import { expliquer, logo, nombre, parler, reglages, tr, enceintesPermises, sansEnceinte } from "./sonos-catalogue-i18n.js";
 /* Sonos Catalogue : tes services Sonos dans Home Assistant */
 const CLE = "sonos-catalogue-enceintes";
 const CLE_SERVICE = "sonos-catalogue-service";
@@ -146,8 +146,8 @@ class SonosCatalogueCard extends HTMLElement {
       this._message(expliquer(this._hass, e) || tr("Catalogue unavailable"), () => this._charger());
       return;
     }
-    if (!this._enceintes.length) this._enceintes = this._accueil.enceintes.map((e) => ({ entity: e.entity_id, nom: e.nom }));
-    if (!this._enceintes.length) return this._message(tr("No Sonos speaker found. Set up the Sonos integration of Home Assistant first."), () => this._charger());
+    this._enceintes = enceintesPermises(this._accueil, this._config);
+    if (!this._enceintes.length) return this._message(sansEnceinte(this._accueil), () => this._charger());
     this._choix = this._choixInitial();
     this._dessinerPieces();
     const services = this._accueil.services;

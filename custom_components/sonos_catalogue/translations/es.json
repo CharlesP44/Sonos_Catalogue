@@ -113,6 +113,9 @@
     "not_started": {
       "message": "El altavoz ha recibido la música, pero la reproducción no ha empezado."
     },
+    "not_allowed": {
+      "message": "No tienes permiso para controlar este altavoz."
+    },
     "unknown_speaker": {
       "message": "Altavoz Sonos desconocido: {speakers}"
     },

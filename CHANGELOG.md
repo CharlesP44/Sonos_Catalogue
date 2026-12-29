@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- **User permissions**: a user limited to certain speakers in Home Assistant can no longer see or control the others through the cards and the actions. Automations work as before.
 - **Updated cards**: browsers and the mobile app load the new cards right after an update, without clearing their cache.
 - **Moving within a track**: when the speaker does not allow it, for example with music started by Alexa, a message says so.
 - **Music started by Alexa**: when the speaker gives no title, the cards show the source, for example Alexa, and play and pause work, instead of "Nothing playing". The queue no longer shows older tracks that are not the ones playing.

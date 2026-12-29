@@ -90,7 +90,7 @@ Since Home Assistant 2026.11, the built-in Marketplace (`Settings > Marketplace`
 
 [![Open in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=CharlesP44&repository=Sonos_Catalogue&category=integration)
 
-1.  Click the button above. If the repository is not in the catalogue yet, add it with its address: `https://github.com/CharlesP44/Sonos_Catalogue`.
+1.  Click the button above, or search for `Sonos Catalogue` in the Marketplace.
 2.  Click `Install`, then restart Home Assistant if it asks you to.
 3.  In `Settings > Devices & services`, add `Sonos Catalogue` and enter your Sonos account.
 <!-- ha-marketplace:exclude-end -->
@@ -308,6 +308,7 @@ To ask for a new music service, use the **[music service request form](https://g
 -   Sonos does not currently offer two-factor authentication for its accounts, so there is nothing to set up. If Sonos adds it one day, the integration will have to be updated.
 -   Service logos and artwork are loaded from the servers of Sonos and of the music services.
 -   Playback is controlled directly on your speakers, over your local network.
+-   A Home Assistant user who may only control certain speakers sees and controls only those in the cards.
 
 ---
 

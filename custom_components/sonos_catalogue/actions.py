@@ -15,12 +15,14 @@ from aiohttp import ClientError, web
 import voluptuous as vol
 from yarl import URL
 
+from homeassistant.auth.models import User
+from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import websocket_api
-from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http import KEY_HASS_USER, HomeAssistantView
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized, UnknownUser
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -121,6 +123,31 @@ def _speakers(hass: HomeAssistant) -> dict[str, dict[str, str]]:
         if device and ip:
             found[entity.entity_id] = {"nom": device.name or entity.entity_id, "ip": ip}
     return found
+
+
+@callback
+def _allowed(hass: HomeAssistant, user: User) -> dict[str, dict[str, str]]:
+    """Enceintes que cet utilisateur a le droit de commander."""
+    return {k: v for k, v in _speakers(hass).items() if user.permissions.check_entity(k, POLICY_CONTROL)}
+
+
+def _guarded(
+    hass: HomeAssistant, action: Callable[[ServiceCall], Awaitable[None]]
+) -> Callable[[ServiceCall], Awaitable[None]]:
+    """Refuser une action sur une enceinte interdite, comme les actions media_player."""
+
+    async def checked(call: ServiceCall) -> None:
+        # Une automatisation n'agit au nom de personne : rien a verifier.
+        if call.context.user_id:
+            user = await hass.auth.async_get_user(call.context.user_id)
+            if user is None:
+                raise UnknownUser(context=call.context)
+            for entity_id in call.data["entity_id"]:
+                if not user.permissions.check_entity(entity_id, POLICY_CONTROL):
+                    raise Unauthorized(context=call.context, entity_id=entity_id, permission=POLICY_CONTROL)
+        await action(call)
+
+    return checked
 
 
 class EmptyList(HomeAssistantError):
@@ -464,12 +491,15 @@ async def _find_playlist(
 
 
 def _command(handler):
-    """Transformer les pannes en messages lisibles par la carte."""
+    """Verifier les droits, et transformer les pannes en messages lisibles par la carte."""
 
     @websocket_api.async_response
     async def wrapped(hass, connection, msg):
+        asked = [*msg.get("enceintes", []), *([msg["enceinte"]] if "enceinte" in msg else [])]
         try:
-            connection.send_result(msg["id"], await handler(hass, msg))
+            if any(not connection.user.permissions.check_entity(e, POLICY_CONTROL) for e in asked):
+                raise problem("not_allowed")
+            connection.send_result(msg["id"], await handler(hass, {**msg, "utilisateur": connection.user}))
             return
         except HomeAssistantError as err:
             found = err
@@ -493,8 +523,10 @@ async def _ws_home(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
         {"type": "playlist", "id": p["id"], "titre": p["nom"], "artiste": "", "image": p["image"]}
         for p in coordinator.data or []
     ]
+    allowed = _allowed(hass, msg["utilisateur"])
     return {
-        "enceintes": [{"entity_id": k, "nom": v["nom"]} for k, v in _speakers(hass).items()],
+        "enceintes": [{"entity_id": k, "nom": v["nom"]} for k, v in allowed.items()],
+        "restreint": len(allowed) < len(_speakers(hass)),
         "services": [
             {
                 "id": key,
@@ -656,6 +688,8 @@ class QueueArtView(HomeAssistantView):
         self.hass = hass
 
     async def get(self, request: web.Request, entity_id: str) -> web.Response:
+        if not request[KEY_HASS_USER].permissions.check_entity(entity_id, POLICY_READ):
+            return web.Response(status=404)
         path = _unpacked(request.query.get("u", ""))
         speaker = _speakers(self.hass).get(entity_id)
         if not speaker or not path.startswith(LOCAL_ART):
@@ -686,7 +720,7 @@ async def _ws_save_queue(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, 
 
 
 async def _ws_sonos_playlists(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
-    known = _speakers(hass)
+    known = _allowed(hass, msg["utilisateur"])
     if not known:
         return {"playlists": []}
     ip = next(iter(known.values()))["ip"]
@@ -847,6 +881,6 @@ def async_register(hass: HomeAssistant) -> None:
         ("play_station", "lire_station", play_station, {vol.Required("station"): cv.string}),
     ):
         schema = vol.Schema({vol.Required("entity_id"): SPEAKERS, **fields, **VOLUME})
-        hass.services.async_register(DOMAIN, name, action, schema)
+        hass.services.async_register(DOMAIN, name, _guarded(hass, action), schema)
         # Anciens noms, pour les automatisations ecrites avant la version 1.1.
-        hass.services.async_register(DOMAIN, old_name, action, vol.All(_from_french, schema))
+        hass.services.async_register(DOMAIN, old_name, _guarded(hass, action), vol.All(_from_french, schema))
