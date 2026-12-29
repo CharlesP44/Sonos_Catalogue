@@ -2,11 +2,21 @@
 
 ## 1.4.0
 
+### 🎵 Is your music service missing?
+
+You can now help to add it, in 3 steps:
+
+1. Add the service in the **Sonos app**, and check that it plays music.
+2. In Home Assistant, download the file from `Settings > Devices & services > Sonos Catalogue > Configure > Diagnostics file`.
+3. Drop this file in the **[music service request form](https://github.com/CharlesP44/Sonos_Catalogue/issues/new?template=music_service.yml)**.
+
+**[Read the step-by-step guide](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md)**: it also explains what the file contains, and what happens next.
+
 ### New
 
 - **Your password no longer has to be stored.** Turn off **Keep the password** when you add the integration, or later with `Reconfigure`. The session keeps renewing itself, and Home Assistant asks for the password again only if the session ends.
 - **Diagnostics**: `Configure > Diagnostics file` gives a file, limited to this integration, that lists the linked services, supported or not, and the structure of the answers from Sonos. For a service that is not supported, it also opens a few folders, down to something that can be played. Credentials, session, account identifiers, names and titles are left out. The models of your speakers are included, without their names.
-- **Music service requests**: a dedicated form on GitHub explains how to ask for a service that is not supported yet.
+- **Music service requests**: a [guide](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md) and a dedicated form on GitHub to ask for a service that is not supported yet.
 - **Play any playlist by name**: the `play_playlist` action now works with Apple Music, Spotify and Deezer too, and with public playlists. A new optional `service` field chooses where to look.
 - **Reconfigure**: change the Sonos password without removing the integration.
 

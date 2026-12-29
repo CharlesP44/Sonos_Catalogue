@@ -9,6 +9,8 @@ body:
       value: |
         Never paste your Sonos password or cookies.
 
+        A missing music service is not a bug: please follow [this guide](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md) to request it.
+
   - type: input
     id: version
     attributes:
@@ -49,7 +51,7 @@ body:
     id: diagnostics
     attributes:
       label: "Diagnostics"
-      description: "Settings > Devices & services > Sonos Catalogue > Configure > Diagnostics file. Have a look at the file, then drop it here."
+      description: "Settings > Devices & services > Sonos Catalogue > Configure > Diagnostics file. Drop the file here."
 
   - type: textarea
     id: logs

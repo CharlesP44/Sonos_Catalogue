@@ -71,7 +71,7 @@ It then grew beyond that first need: the main music services are now supported (
 
 Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. TuneIn shows live radio stations only, not podcasts or genre folders.
 
-Is your music service missing? **[Request it here](https://github.com/CharlesP44/Sonos_Catalogue/issues/new?template=music_service.yml)**: the form explains how to send the information needed to study it.
+Is your music service missing? **[Read how to request it](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md)**: no technical knowledge is needed.
 
 ---
 
@@ -298,9 +298,9 @@ Everything is stored in the Home Assistant configuration (`/config/.storage`), *
 
 To report a problem or an unsupported service, download the diagnostics file: `Settings > Devices & services > Sonos Catalogue`, then `Configure` (⚙️) and `Diagnostics file`.
 
-The file only concerns Sonos Catalogue. It lists the services linked to your Sonos system, supported or not, and the **structure** of the answers from Sonos: field names and types, without titles, names or addresses. Your email address, password, session and account identifiers are never included. It also contains your Home Assistant version, and the models and software versions of your speakers, without their names. Have a look at the file before you share it.
+The file only concerns Sonos Catalogue. It lists the services linked to your Sonos system, supported or not, and the **structure** of the answers from Sonos: field names and types, without titles, names or addresses. Your email address, password, session and account identifiers are never included. It also contains your Home Assistant version, and the models and software versions of your speakers, without their names.
 
-To ask for a new music service, use the **[music service request form](https://github.com/CharlesP44/Sonos_Catalogue/issues/new?template=music_service.yml)**.
+To ask for a new music service, follow the **[step-by-step guide](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md)**, then use the **[music service request form](https://github.com/CharlesP44/Sonos_Catalogue/issues/new?template=music_service.yml)**.
 
 ## ⚠️ Good to know
 

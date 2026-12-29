@@ -1,7 +1,7 @@
 name: "🎵 Music Service Request"
 description: "Ask for a music service that is not supported yet"
 title: "[SERVICE] "
-labels: ["enhancement"]
+labels: ["new service"]
 
 body:
   - type: markdown
@@ -9,15 +9,17 @@ body:
       value: |
         Thank you for helping to add a music service! The diagnostics file shows how Sonos answers for this service. Without it, the service cannot be studied.
 
+        📖 **[Step-by-step guide](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md)**
+
         **How to get the file**
 
         1. In the **Sonos app**, add the music service to your system, and check that you can play music from it.
-        2. In Home Assistant, install Sonos Catalogue **1.4.0 or later**. To connect, it needs at least one service that is already supported, such as Sonos Radio or TuneIn.
+        2. In Home Assistant, install Sonos Catalogue **1.4.0 or later**.
         3. Go to `Settings > Devices & services > Sonos Catalogue`, select `Configure` (⚙️), then `Diagnostics file`, and click the file to download it.
         4. Open the file and check that the service you want appears in the `services` list.
         5. Drop the file in the **Diagnostics** box below.
 
-        The file contains the structure of the answers from Sonos and the models of your speakers. It says nothing about your other integrations. Your email address, password, session, account identifiers, names and titles are left out. Please have a look at it before you post it: **this page is public**.
+        The file contains the structure of the answers from Sonos and the models of your speakers. It says nothing about your other integrations. Your email address, password, session, account identifiers, names and titles are left out.
 
         A request does not guarantee that the service can be added: it depends on what Sonos makes available.
 
@@ -37,6 +39,13 @@ body:
       description: "Drop the downloaded file here. Do not paste its content."
     validations:
       required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Logs"
+      description: "Only if the diagnostics file cannot be downloaded: Settings > System > Logs, search for sonos_catalogue. Remove anything private."
+      render: text
 
   - type: dropdown
     id: testing
@@ -63,8 +72,6 @@ body:
         - label: "The service is added in the Sonos app, and I can play music from it there."
           required: true
         - label: "I downloaded the diagnostics after adding the service."
-          required: true
-        - label: "I looked at the file, and it contains nothing I want to keep private."
           required: true
         - label: "I checked that nobody has already asked for this service."
           required: true
