@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.sonos_catalogue.catalogue import CALM, RADIO, Catalogue
+from custom_components.sonos_catalogue.catalogue import CALM, RADIO, Catalogue, account_items
 from custom_components.sonos_catalogue.const import DOMAIN
 from custom_components.sonos_catalogue.session import SonosError
 
@@ -115,6 +115,33 @@ async def test_everything_broken_is_an_error(calm, site):
     site.down = set(CONTENT)
     with pytest.raises(SonosError):
         await calm.home()
+
+
+async def test_history_uses_the_catalogue(calm, site):
+    """Sonos garde le premier nom et la premiere pochette recus, meme faux."""
+    where = {"serviceId": "36871", "accountId": "10"}
+    history = [
+        {"type": "STREAM", "name": "wrong", "id": {"objectId": "stream%3A706", **where}},
+        {"type": "STREAM", "name": "gone", "id": {"objectId": "stream%3A5", **where}},
+    ]
+
+    async def account_list(name: str, count: int) -> list[dict]:
+        return history
+
+    good = station(706, "LIGHT JAZZ PIANO") | {"images": {"tile1x1": "https://a/706.png"}}
+    with (
+        patch.object(calm, "account_list", account_list),
+        patch.dict(CONTENT, {"category:12:24": [good]}),
+    ):
+        assert [i["titre"] for i in await account_items({CALM: calm}, "history", 9)] == ["wrong", "gone"]
+        assert calm.to_prepare
+        await calm.prepare_search()
+        assert not calm.to_prepare
+        found = await account_items({CALM: calm}, "history", 9)
+    assert [(i["titre"], i["image"]) for i in found] == [
+        ("LIGHT JAZZ PIANO", "https://a/706.png"),
+        ("gone", ""),
+    ]
 
 
 async def test_card_and_action(hass, hass_ws_client, sonos, entry):

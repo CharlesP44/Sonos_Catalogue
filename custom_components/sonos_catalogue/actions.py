@@ -34,7 +34,6 @@ from .catalogue import (
     PLAYLIST_SERVICES,
     RADIO,
     RECENT,
-    NOT_SEARCHABLE,
     STATIONS_ONLY,
     Catalogue,
     account_items,
@@ -541,6 +540,19 @@ async def _ws_home(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _prepare(hass: HomeAssistant, coordinator: SonosCatalogueCoordinator, catalogue: Catalogue) -> None:
+    """Lire en arriere-plan les dossiers d'un service, pour la recherche et les pochettes."""
+
+    async def read() -> None:
+        try:
+            await coordinator.async_call(catalogue.prepare_search)
+        except SonosError as err:
+            LOGGER.debug("Folders not read in advance: %s", err)
+
+    if catalogue.to_prepare:
+        hass.async_create_background_task(read(), f"{DOMAIN} dossiers")
+
+
 async def _ws_account(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
     """Ecoutes recentes et favoris du compte Sonos, tous services confondus."""
     coordinator = _coordinator(hass)
@@ -557,6 +569,8 @@ async def _ws_account(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any
             return []  # facultatif : le reste de l'accueil s'affiche quand meme
 
     recent, favorites = await asyncio.gather(read("history", RECENT), read("favorites", 70))
+    for key in {item["service"] for item in recent + favorites}:
+        _prepare(hass, coordinator, services[key])
     return {"recents": recent, "favoris": favorites}
 
 
@@ -601,15 +615,7 @@ async def _ws_discover(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, An
     coordinator = _coordinator(hass)
     catalogue = _catalogue(coordinator, msg.get("service"))
     rows = await coordinator.async_cached((catalogue.key, "accueil"), HOME_KEPT, catalogue.home)
-
-    async def prepare() -> None:
-        try:
-            await coordinator.async_call(catalogue.prepare_search)
-        except SonosError as err:
-            LOGGER.debug("Folders not read in advance: %s", err)
-
-    if catalogue.key in NOT_SEARCHABLE:
-        hass.async_create_background_task(prepare(), f"{DOMAIN} dossiers")
+    _prepare(hass, coordinator, catalogue)
     return {"rangees": rows}
 
 

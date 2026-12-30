@@ -99,7 +99,7 @@ async def account_items(catalogues: dict[str, Catalogue], name: str, count: int)
         found = _normalize([item]) if source else []
         if source and found and (source.key, found[0]["id"]) not in seen:
             seen.add((source.key, found[0]["id"]))
-            result.append({**found[0], "service": source.key})
+            result.append({**found[0], **source.known(found[0]), "service": source.key})
     return result
 
 
@@ -261,6 +261,18 @@ class Catalogue:
         if folders and len(failures) == len(folders):
             raise failures[0]
         return found
+
+    def known(self, item: dict[str, Any]) -> dict[str, str]:
+        """Nom et pochette du catalogue : l'historique Sonos garde les premiers recus, meme faux ou vides."""
+        for found in self._content[1] if self._content else []:
+            if (found["type"], found["id"]) == (item["type"], item["id"]):
+                return {key: found[key] for key in ("titre", "image") if found[key]}
+        return {}
+
+    @property
+    def to_prepare(self) -> bool:
+        """Les dossiers doivent-ils encore etre lus ?"""
+        return self.key in NOT_SEARCHABLE and self._content is None
 
     async def prepare_search(self) -> None:
         """Lire les dossiers d'avance : la premiere recherche est alors immediate."""
