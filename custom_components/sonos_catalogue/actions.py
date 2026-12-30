@@ -772,7 +772,7 @@ def async_register(hass: HomeAssistant) -> None:
             "contenu",
             _ws_browse,
             {
-                vol.Required("genre"): vol.In(["playlist", "album", "artiste"]),
+                vol.Required("genre"): vol.In(["playlist", "album", "artiste", "dossier"]),
                 vol.Required("objet"): vol.All(cv.string, vol.Length(1, 500)),
             },
         ),
@@ -840,7 +840,7 @@ def async_register(hass: HomeAssistant) -> None:
             except SonosError as err:
                 failure = err
                 continue
-            items = [(key, item) for row in rows for item in row["items"]]
+            items = [(key, item) for row in rows for item in row["items"] if item["type"] == "station"]
             exact = [i for i in items if i[1]["titre"].casefold() == wanted.casefold()]
             if exact:
                 found = exact

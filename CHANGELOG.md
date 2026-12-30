@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+### New
+
+- **Calm Radio** is now supported: browse its categories, find a station by name and play it.
+- **Folders**: the cards can now open the folders of a music service, for services whose home page is a list of categories.
+
 ## 1.4.0
 
 ### 🎵 Is your music service missing?

@@ -27,6 +27,7 @@ CHECK_EVERY = 0.4  # secondes entre deux verifications du demarrage
 START_LIMIT = 8.0
 STATION_FLAGS = 8300
 STREAM_FLAGS = 8224
+CALM_FLAGS = 8232
 
 
 class Format(NamedTuple):
@@ -71,15 +72,17 @@ def parse_uri(uri: str) -> tuple[str, int] | None:
 
 
 def _is_stream(station_id: str) -> bool:
-    """Radio en direct (TuneIn), et non un programme de titres."""
-    return re.fullmatch(r"s\d+", station_id) is not None
+    """Radio en direct (TuneIn, Calm Radio), et non un programme de titres."""
+    return re.fullmatch(r"s\d+|stream:\d+", station_id) is not None
 
 
 def station_uri(station_id: str, link: dict[str, str]) -> str:
     """Adresse d'une station ou d'une radio en direct."""
-    scheme, flags = (
-        ("x-sonosapi-stream", STREAM_FLAGS) if _is_stream(station_id) else ("x-sonosapi-radio", STATION_FLAGS)
-    )
+    if _is_stream(station_id):
+        scheme = "x-sonosapi-stream"
+        flags = CALM_FLAGS if station_id.startswith("stream:") else STREAM_FLAGS
+    else:
+        scheme, flags = "x-sonosapi-radio", STATION_FLAGS
     return f"{scheme}:{_object_id(station_id)}?sid={service_number(link)}&flags={flags}&sn={link['account']}"
 
 

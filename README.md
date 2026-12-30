@@ -12,7 +12,7 @@ Browse your playlists, search for a track or a station and play it on your speak
 
 I use Sonos speakers at home, and I could not add Amazon Music to Music Assistant. So I decided to build my own solution, at first only for personal use.
 
-It then grew beyond that first need: the main music services are now supported (**Amazon Music, Apple Music, Spotify, Deezer and TuneIn**, along with Sonos Radio), and I am sharing it with everyone who has Sonos speakers and Home Assistant.
+It then grew beyond that first need: the main music services are now supported (**Amazon Music, Apple Music, Spotify, Deezer, TuneIn and Calm Radio**, along with Sonos Radio), and I am sharing it with everyone who has Sonos speakers and Home Assistant.
 
 ## ✨ What you can do
 
@@ -68,8 +68,9 @@ It then grew beyond that first need: the main music services are now supported (
 | **Deezer** | ✅ | ✅ | ✅ |
 | **Sonos Radio** | – | ✅ | ✅ |
 | **TuneIn** | – | ✅ | ✅ |
+| **Calm Radio** | – | ✅ | ✅ |
 
-Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. TuneIn shows live radio stations only, not podcasts or genre folders.
+Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. TuneIn shows live radio stations only, not podcasts or genre folders. Calm Radio stations are arranged by category; the search looks at the names of the stations and categories, so the first one takes a few seconds.
 
 Is your music service missing? **[Read how to request it](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md)**: no technical knowledge is needed.
 
@@ -239,7 +240,7 @@ speakers:
 | Action | Purpose |
 | :--- | :--- |
 | `sonos_catalogue.play_playlist` | Plays a playlist by name: one of yours, or a public one. |
-| `sonos_catalogue.play_station` | Finds a Sonos Radio or TuneIn station by name and plays it. |
+| `sonos_catalogue.play_station` | Finds a Sonos Radio, TuneIn or Calm Radio station by name and plays it. |
 | `sonos_catalogue.play` | Plays one specific item (used by automatic music). |
 
 `volume` (in %) and `ramp` (in seconds) are optional everywhere. The ramp stops if someone changes the volume.
@@ -335,4 +336,4 @@ Thank you! 🙏
 
 This project is released under the MIT license. See the [LICENSE](LICENSE) file for details.
 
-**Disclaimer:** this integration is not affiliated with, maintained by or sponsored by Sonos, Amazon, Apple, Spotify, Deezer or TuneIn. All names and trademarks belong to their respective owners.
+**Disclaimer:** this integration is not affiliated with, maintained by or sponsored by Sonos, Amazon, Apple, Spotify, Deezer, TuneIn or Calm Radio. All names and trademarks belong to their respective owners.

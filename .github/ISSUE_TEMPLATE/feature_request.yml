@@ -28,6 +28,7 @@ body:
         - label: Deezer
         - label: Sonos Radio
         - label: TuneIn
+        - label: Calm Radio
 
   - type: textarea
     id: more

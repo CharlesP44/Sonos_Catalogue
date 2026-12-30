@@ -10,7 +10,9 @@ import asyncio
 import base64
 import json
 import re
+from time import monotonic
 from typing import Any
+import unicodedata
 from urllib.parse import quote, unquote
 
 from .session import SonosError, SonosSession, SonosSessionExpired
@@ -23,6 +25,7 @@ SPOTIFY_US = "com.spotify.sonos.us"
 DEEZER = "com.deezer.sonos"
 DEEZER_US = "com.deezer.sonos.us"
 TUNEIN = "com.tunein.sonos"
+CALM = "com.calmradio.api.sonos"
 # Services dont la lecture a ete verifiee sur de vraies enceintes.
 SUPPORTED = {
     AMAZON: "Amazon Music",
@@ -33,8 +36,13 @@ SUPPORTED = {
     DEEZER_US: "Deezer",
     RADIO: "Sonos Radio",
     TUNEIN: "TuneIn",
+    CALM: "Calm Radio",
 }
-STATIONS_ONLY = (RADIO, TUNEIN)
+STATIONS_ONLY = (RADIO, TUNEIN, CALM)
+# Services ranges en dossiers : leur accueil n'est qu'une liste de categories.
+FOLDERS = (CALM,)
+# Services que Sonos ne sait pas chercher : la recherche se fait dans leurs dossiers.
+NOT_SEARCHABLE = (CALM,)
 # Titres demandes d'abord, puis a chaque page. Apple decoupe ses listes en blocs
 # de 100 et arrondit toute autre position au bloc suivant : il faut les respecter.
 PAGES = {APPLE: (100, 100)} | dict.fromkeys((SPOTIFY, SPOTIFY_US, DEEZER, DEEZER_US), (10, 100))
@@ -43,6 +51,11 @@ DEFAULT_PAGES = (10, 50)
 SONOS = "16751367"
 RECENT = 50
 PARALLEL = 4  # pages demandees en meme temps
+FOLDER_LEVELS = 3  # profondeur lue pour chercher dans les dossiers
+FOLDER_LIMIT = 100  # dossiers lus au plus
+CONTENT_KEPT = 21600  # secondes pendant lesquelles la liste des stations est gardee
+PARTIAL_KEPT = 60  # la meme, quand un dossier n'a pas repondu
+FOUND_LIMIT = 50
 
 
 # Noms simples pour les actions ; un compte americain a parfois un autre identifiant.
@@ -105,6 +118,9 @@ class Catalogue:
         self._service = str(registration["service-id"])
         self._account = str(registration["account-id"])
         self._username = str(registration.get("username") or "")
+        self._content: tuple[float, list[dict[str, Any]]] | None = None
+        self._content_lock = asyncio.Lock()
+        self._failures = 0  # dossiers qui n'ont pas repondu
 
     @property
     def link(self) -> dict[str, str]:
@@ -180,6 +196,8 @@ class Catalogue:
 
     async def home(self) -> list[dict[str, Any]]:
         """Rangees de la page d'accueil, hors playlists suivies."""
+        if self.key in FOLDERS:
+            return await self._folders_home()
         if self.key in STATIONS_ONLY:
             page = await self.session.get(f"{self._v2}/containers/root/browse?muse2=true")
             rows = [
@@ -208,6 +226,74 @@ class Catalogue:
             else:
                 rows.insert(0, {"titre": "Your playlists", "items": mine})
         return rows
+
+    async def _folders_home(self) -> list[dict[str, Any]]:
+        """Une rangee par dossier de l'accueil, avec ce qu'il contient."""
+        page = await self.session.get(f"{self._v2}/containers/root/browse?muse2=true")
+        items = [
+            item
+            for section in (page.get("sections") or {}).get("items") or []
+            for item in _normalize(section.get("items"), folders=True)
+        ]
+        folders = [item for item in items if item["type"] == "dossier"]
+        rows = [{"titre": "Highlights", "items": [item for item in items if item["type"] != "dossier"]}]
+        for folder, content in zip(folders, await self._read_folders(folders), strict=True):
+            rows.append({"titre": folder["titre"], "items": content})
+        return [row for row in rows if row["items"]]
+
+    async def _read_folders(self, folders: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+        """Contenu de plusieurs dossiers. Un dossier en panne est vide, sauf s'ils le sont tous."""
+        slots = asyncio.Semaphore(PARALLEL)
+        failures: list[SonosError] = []
+
+        async def read(folder: dict[str, Any]) -> list[dict[str, Any]]:
+            async with slots:
+                try:
+                    return _normalize(await self._resources("containers", folder["id"]), folders=True)
+                except SonosSessionExpired:
+                    raise
+                except SonosError as err:
+                    failures.append(err)
+                    self._failures += 1
+                    return []
+
+        found = await asyncio.gather(*(read(folder) for folder in folders))
+        if folders and len(failures) == len(folders):
+            raise failures[0]
+        return found
+
+    async def _all_content(self) -> list[dict[str, Any]]:
+        """Tout ce que contiennent les dossiers, garde quelques heures."""
+        async with self._content_lock:  # deux recherches a la fois ne lisent les dossiers qu'une fois
+            if not self._content or self._content[0] <= monotonic():
+                before = self._failures
+                content = await self._read_all_content()
+                kept = CONTENT_KEPT if self._failures == before else PARTIAL_KEPT
+                self._content = (monotonic() + kept, content)
+            return self._content[1]
+
+    async def _read_all_content(self) -> list[dict[str, Any]]:
+        found: dict[tuple[str, str], dict[str, Any]] = {}
+        level = [item for row in await self._folders_home() for item in row["items"]]
+        read = 0
+        for depth in range(FOLDER_LEVELS):
+            new = {(i["type"], i["id"]): i for i in level if (i["type"], i["id"]) not in found}
+            found |= new
+            folders = [i for i in new.values() if i["type"] == "dossier"][: FOLDER_LIMIT - read]
+            if not folders or depth == FOLDER_LEVELS - 1:
+                break
+            read += len(folders)
+            level = [item for content in await self._read_folders(folders) for item in content]
+        return list(found.values())
+
+    async def _search_folders(self, query: str) -> list[dict[str, Any]]:
+        """Chercher par le nom, dans les dossiers du service."""
+        wanted = _plain(query)
+        words = wanted.split()
+        found = [i for i in await self._all_content() if all(w in _plain(i["titre"]) for w in words)]
+        # Le nom exact d'abord, puis ceux qui commencent pareil.
+        found.sort(key=lambda i: (_plain(i["titre"]) != wanted, not _plain(i["titre"]).startswith(wanted)))
+        return _by_kind(found, FOUND_LIMIT) if words else []
 
     async def _own_lists(self) -> list[dict[str, Any]]:
         """Albums (Amazon) ou playlists (autres services) de la bibliotheque."""
@@ -245,6 +331,8 @@ class Catalogue:
 
     async def search(self, query: str) -> list[dict[str, Any]]:
         """Chercher dans tout le service."""
+        if self.key in NOT_SEARCHABLE:
+            return await self._search_folders(query)
         result = await self.session.get(
             f"/api/content/v1/households/{quote(self._household, safe='')}"
             f"/services/{self._service}/accounts/{self._account}"
@@ -268,7 +356,10 @@ class Catalogue:
         return [row for row in rows if row["items"]]
 
     async def browse(self, kind: str, object_id: str) -> dict[str, Any]:
-        """Contenu d'une playlist, d'un album ou d'un artiste."""
+        """Contenu d'une playlist, d'un album, d'un artiste ou d'un dossier."""
+        if kind == "dossier":
+            items = _normalize(await self._resources("containers", object_id), folders=True)
+            return {"titres": [], "rangees": [row | {"grille": True} for row in _by_kind(items)]}
         if kind != "artiste":
             return {"titres": await self.tracks(kind, object_id), "rangees": []}
         page = await self.session.get(f"{self._v2}/artists/{quote(object_id, safe='')}/browse?muse2=true")
@@ -351,22 +442,49 @@ KINDS = {
     "PROGRAM": "station",
     "STREAM": "station",
 }
+KIND_ROWS = {
+    "station": "Stations",
+    "dossier": "Categories",
+    "playlist": "Playlists",
+    "album": "Albums",
+    "artiste": "Artists",
+    "titre": "Tracks",
+}
 # Les episodes de podcast sont aussi des "TRACK", mais se lisent autrement.
 TRACKS = re.compile(r".*:track:|song:|tr(-flac)?:\d")
-# Stations lisibles : Sonos Radio, TuneIn, Deezer et Spotify. Les autres ont un format inconnu.
-STATIONS = re.compile(r"sonos:|s\d+$|flow(-|$)|radio-(artist|track)-\d|spotify:(artist|track)Radio:")
+# Stations lisibles : Sonos Radio, TuneIn, Deezer, Spotify et Calm Radio. Les autres ont un format inconnu.
+STATIONS = re.compile(
+    r"sonos:|s\d+$|stream:\d+$|flow(-|$)|radio-(artist|track)-\d|spotify:(artist|track)Radio:"
+)
 # Discographie, playlists et artistes proches d'un artiste Deezer.
 ARTIST_LISTS = re.compile(r"(albums|playlists|related)-artist-\d+$")
 
 
-def _normalize(items: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
-    """Ramener les deux formats de Sonos a un seul."""
+def _plain(text: str) -> str:
+    """Texte sans majuscules ni accents, pour comparer des noms."""
+    letters = unicodedata.normalize("NFKD", text.casefold())
+    return " ".join("".join(c for c in letters if not unicodedata.combining(c)).split())
+
+
+def _by_kind(items: list[dict[str, Any]], limit: int | None = None) -> list[dict[str, Any]]:
+    """Une rangee par sorte de contenu."""
+    rows = [
+        {"titre": title, "items": [i for i in items if i["type"] == kind][:limit]}
+        for kind, title in KIND_ROWS.items()
+    ]
+    return [row for row in rows if row["items"]]
+
+
+def _normalize(items: list[dict[str, Any]] | None, folders: bool = False) -> list[dict[str, Any]]:
+    """Ramener les deux formats de Sonos a un seul. Les dossiers sont ignores, sauf demande."""
     result = []
     for item in items or []:
         raw_type = str(item.get("type", "")).removeprefix("ITEM_")
         if raw_type == "STATION":  # programme Sonos ou radio en direct
             raw_type = (item.get("resource") or {}).get("type", "")
         kind = KINDS.get(raw_type)
+        if folders and (item.get("resource") or item).get("type") == "CONTAINER":
+            kind = "dossier"
         raw_id = item.get("id")
         if not isinstance(raw_id, dict):
             raw_id = (item.get("resource") or {}).get("id") or {}
