@@ -140,6 +140,12 @@ async def test_card_and_action(hass, hass_ws_client, sonos, entry):
         )
         answer = await client.receive_json()
         assert answer["result"]["rangees"][0]["grille"] is True
+        await client.send_json_auto_id({"type": f"{DOMAIN}/decouvrir", "service": CALM})
+        assert (await client.receive_json())["success"]
+        await hass.async_block_till_done(wait_background_tasks=True)
+        count = len(site.read)  # les dossiers sont lus d'avance
+        assert titles(await calm.search("endless")) == {"Stations": ["ENDLESS PIANO"]}
+        assert len(site.read) == count
         await hass.services.async_call(
             DOMAIN, "play_station", {"entity_id": "media_player.a", "station": "jazz"}, blocking=True
         )

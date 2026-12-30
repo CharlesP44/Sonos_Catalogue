@@ -34,6 +34,7 @@ from .catalogue import (
     PLAYLIST_SERVICES,
     RADIO,
     RECENT,
+    NOT_SEARCHABLE,
     STATIONS_ONLY,
     Catalogue,
     account_items,
@@ -599,7 +600,17 @@ async def _ws_seekable(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, An
 async def _ws_discover(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
     coordinator = _coordinator(hass)
     catalogue = _catalogue(coordinator, msg.get("service"))
-    return {"rangees": await coordinator.async_cached((catalogue.key, "accueil"), HOME_KEPT, catalogue.home)}
+    rows = await coordinator.async_cached((catalogue.key, "accueil"), HOME_KEPT, catalogue.home)
+
+    async def prepare() -> None:
+        try:
+            await coordinator.async_call(catalogue.prepare_search)
+        except SonosError as err:
+            LOGGER.debug("Folders not read in advance: %s", err)
+
+    if catalogue.key in NOT_SEARCHABLE:
+        hass.async_create_background_task(prepare(), f"{DOMAIN} dossiers")
+    return {"rangees": rows}
 
 
 async def _ws_search(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:

@@ -262,6 +262,11 @@ class Catalogue:
             raise failures[0]
         return found
 
+    async def prepare_search(self) -> None:
+        """Lire les dossiers d'avance : la premiere recherche est alors immediate."""
+        if self.key in NOT_SEARCHABLE:
+            await self._all_content()
+
     async def _all_content(self) -> list[dict[str, Any]]:
         """Tout ce que contiennent les dossiers, garde quelques heures."""
         async with self._content_lock:  # deux recherches a la fois ne lisent les dossiers qu'une fois

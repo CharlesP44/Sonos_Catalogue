@@ -60,6 +60,11 @@ def test_station_metadata():
     text = player.station_metadata({"id": "s1", "titre": "A & B"}, TUNEIN_LINK)
     assert "A &amp; B" in text
     assert "SA_RINCON85255_X_#Svc85255-0-Token" in text
+    text = player.station_metadata(
+        {"id": "stream:19", "titre": "SLEEP", "image": "https://a/b?c&d"}, CALM_LINK
+    )
+    assert 'id="10092020stream%3a19"' in text
+    assert "<upnp:albumArtURI>https://a/b?c&amp;d</upnp:albumArtURI>" in text
 
 
 @pytest.mark.parametrize(

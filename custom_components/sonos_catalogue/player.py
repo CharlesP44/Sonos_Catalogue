@@ -91,6 +91,11 @@ def station_metadata(station: dict[str, Any], link: dict[str, str]) -> str:
     if station["id"].startswith("sonos:"):
         return ""
     prefix = "10092020" if _is_stream(station["id"]) else "100c206c"
+    image = str(station.get("image") or "")
+    art = ""
+    if station["id"].startswith("stream:") and image.startswith("https://"):
+        # Sans elle, l'historique Sonos montre la station sans pochette.
+        art = f"<upnp:albumArtURI>{escape(image)}</upnp:albumArtURI>"
     return (
         '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/"'
         ' xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"'
@@ -98,7 +103,7 @@ def station_metadata(station: dict[str, Any], link: dict[str, str]) -> str:
         ' xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">'
         f'<item id="{prefix}{_object_id(station["id"])}" parentID="-1" restricted="true">'
         f"<dc:title>{escape(station.get('titre') or '')}</dc:title>"
-        "<upnp:class>object.item.audioItem.audioBroadcast</upnp:class>"
+        f"<upnp:class>object.item.audioItem.audioBroadcast</upnp:class>{art}"
         '<desc id="cdudn" nameSpace="urn:schemas-rinconnetworks-com:metadata-1-0/">'
         f"SA_RINCON{link['service']}_X_#Svc{link['service']}-0-Token</desc></item></DIDL-Lite>"
     )
