@@ -70,7 +70,7 @@ It then grew beyond that first need: the main music services are now supported (
 | **TuneIn** | – | ✅ | ✅ |
 | **Calm Radio** | – | ✅ | ✅ |
 
-Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. TuneIn shows live radio stations only, not podcasts or genre folders. Calm Radio stations are arranged by category; the search looks at the names of the stations and categories.
+Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. TuneIn shows live radio stations only, not podcasts or genre folders. Calm Radio stations are arranged by category; the search looks at the names of the stations and categories. Stations with a small padlock on their artwork are reserved for Calm Radio Premium members: without a subscription, they do not start.
 
 Is your music service missing? **[Read how to request it](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md)**: no technical knowledge is needed.
 
