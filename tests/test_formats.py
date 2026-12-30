@@ -8,6 +8,7 @@ from custom_components.sonos_catalogue import player
 from custom_components.sonos_catalogue.catalogue import (
     AMAZON,
     APPLE,
+    CALM,
     DEEZER,
     RADIO,
     SPOTIFY,
@@ -25,6 +26,7 @@ def link(key, service, account):
 SPOTIFY_LINK = link(SPOTIFY, 2311, 6)
 DEEZER_LINK = link(DEEZER, 519, 7)
 TUNEIN_LINK = link(TUNEIN, 85255, 8)
+CALM_LINK = link(CALM, 36871, 10)
 
 
 @pytest.mark.parametrize(
@@ -44,6 +46,7 @@ def test_track_uri(track, account, uri):
     ("station", "account", "uri"),
     [
         ("s6566", TUNEIN_LINK, "x-sonosapi-stream:s6566?sid=333&flags=8224&sn=8"),
+        ("stream:19", CALM_LINK, "x-sonosapi-stream:stream%3a19?sid=144&flags=8232&sn=10"),
         ("flow", DEEZER_LINK, "x-sonosapi-radio:flow?sid=2&flags=8300&sn=7"),
         ("sonos:1", link(RADIO, 77575, 1), "x-sonosapi-radio:sonos%3a1?sid=303&flags=8300&sn=1"),
     ],
@@ -57,6 +60,11 @@ def test_station_metadata():
     text = player.station_metadata({"id": "s1", "titre": "A & B"}, TUNEIN_LINK)
     assert "A &amp; B" in text
     assert "SA_RINCON85255_X_#Svc85255-0-Token" in text
+    text = player.station_metadata(
+        {"id": "stream:19", "titre": "SLEEP", "image": "https://a/b?c&d"}, CALM_LINK
+    )
+    assert 'id="10092020stream%3a19"' in text
+    assert "<upnp:albumArtURI>https://a/b?c&amp;d</upnp:albumArtURI>" in text
 
 
 @pytest.mark.parametrize(

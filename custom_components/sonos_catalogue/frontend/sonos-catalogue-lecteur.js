@@ -4,7 +4,8 @@ import { expliquer, langue, logo, nombre, parler, pourcent, reglages, tr, encein
    media_player / sonos de Home Assistant pour le reste. */
 {
 const MEM = "sonos-lecteur-";
-const RADIO = "radio.sonos.sali", TUNEIN = "com.tunein.sonos";
+const RADIO = "radio.sonos.sali", TUNEIN = "com.tunein.sonos", CALM = "com.calmradio.api.sonos";
+const STATIONS = [RADIO, TUNEIN, CALM]; // services sans titres ni albums a chercher
 const P = {
   lire: "M8 5v14l11-7z",
   pause: "M6 5h4v14H6zM14 5h4v14h-4z",
@@ -77,7 +78,7 @@ const REGLAGES = ["bass", "treble", "balance", "loudness", "night_mode", "night_
 const TV = ["night_mode", "night_sound", "speech_enhancement", "dialog_level", "audio_delay"];
 const PROG = "sonos_lecteur_";
 const PROGRAMMABLES = ["playlist", "album", "station", "playlist_sonos"];
-const NOMS = { "com.amazonmusic.sonos": "Amazon Music", "com.apple.sonos-music": "Apple Music", [RADIO]: "Sonos Radio", [TUNEIN]: "TuneIn", "com.spotify.sonos.eu": "Spotify", "com.spotify.sonos.us": "Spotify", "com.deezer.sonos": "Deezer", "com.deezer.sonos.us": "Deezer" };
+const NOMS = { "com.amazonmusic.sonos": "Amazon Music", "com.apple.sonos-music": "Apple Music", [RADIO]: "Sonos Radio", [TUNEIN]: "TuneIn", [CALM]: "Calm Radio", "com.spotify.sonos.eu": "Spotify", "com.spotify.sonos.us": "Spotify", "com.deezer.sonos": "Deezer", "com.deezer.sonos.us": "Deezer" };
 const SEMAINE = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 /* [code, initiale, nom], dans la langue de l'utilisateur ; le 1er janvier 2024 est un lundi. */
 const jours = () => SEMAINE.map((code, i) => [code, ...["narrow", "long"].map((weekday) => new Intl.DateTimeFormat(langue(), { weekday }).format(new Date(2024, 0, i + 1)))]);
@@ -1403,7 +1404,7 @@ class SonosCatalogueLecteur extends HTMLElement {
   _choisirService(service) {
     this._service = service;
     garder("service", service.id);
-    this._champ.placeholder = { [RADIO]: tr("Search for a station"), [TUNEIN]: tr("Search for a station"), "com.apple.sonos-music": tr("Track or artist") }[service.id] || tr("Track, album, artist, playlist");
+    this._champ.placeholder = (STATIONS.includes(service.id) ? tr("Search for a station") : service.id === "com.apple.sonos-music" && tr("Track or artist")) || tr("Track, album, artist, playlist");
     this._cherche = "";
     this._resultats = null;
     this._pile = [];
@@ -1527,7 +1528,7 @@ class SonosCatalogueLecteur extends HTMLElement {
       this._page.replaceChildren(this._tete(tr("Search")), this._barre, this._puces(), this._zone = el("div"));
       if (this._resultats) this._corpsRecherche(this._resultats.length ? this._resultats.flatMap((r) => this._rangee(r)) : this._vide(tr("No results for “{x}”", { x: this._cherche })));
       else if (this._cherche?.length > 1) this._corpsRecherche(this._os());
-      else this._corpsRecherche(this._vide([RADIO, TUNEIN].includes(this._service.id) ? tr("Search for a station by name.") : tr("Search for a track, an artist or an album.")));
+      else this._corpsRecherche(this._vide(STATIONS.includes(this._service.id) ? tr("Search for a station by name.") : tr("Search for a track, an artist or an album.")));
     } else this._page.replaceChildren(...(this._onglet === "auto" ? this._pageAuto() : this._onglet === "service" ? this._pageService() : this._pageAccueil()));
     this._marquer();
   }
@@ -1589,7 +1590,7 @@ class SonosCatalogueLecteur extends HTMLElement {
   _pochette(item) { const b = el("span", { class: "pochette" }, icone("note")); this._remplir(b, item.image); return b; }
 
   _tuile(item) {
-    const jouable = item.type !== "artiste", station = ["station", "playlist_sonos"].includes(item.type);
+    const dossier = item.type === "dossier", jouable = item.type !== "artiste" && !dossier, station = ["station", "playlist_sonos"].includes(item.type);
     const ouvrir = () => (station || item.type === "titre" ? this._lire(item) : this._ouvrir(item));
     return el("div", { class: `tuile ${item.type}` },
       el("div", { class: "boite" },
@@ -1597,7 +1598,7 @@ class SonosCatalogueLecteur extends HTMLElement {
         jouable && el("button", { class: "vite", "aria-label": tr("Play {x}", { x: item.titre }), onclick: () => this._lire(item) }, icone("lire"))),
       el("div", { class: "bas" },
         el("button", { tabindex: -1, onclick: ouvrir }, el("b", {}, item.titre), this._legende(item)),
-        el("button", { class: "rond", "aria-label": tr("Options for {x}", { x: item.titre }), onclick: () => this._menu(item) }, icone("points"))));
+        !dossier && el("button", { class: "rond", "aria-label": tr("Options for {x}", { x: item.titre }), onclick: () => this._menu(item) }, icone("points"))));
   }
 
   /* Sur l'accueil, ou les services se melangent, le logo dit d'ou vient chaque musique. */
@@ -1615,8 +1616,8 @@ class SonosCatalogueLecteur extends HTMLElement {
       const liste = tout ? r.items : r.items.slice(0, 5);
       return [tete(r.items.length > 5 && this._basculer(r, tout)), ...liste.map((t) => this._piste(t))];
     }
-    const tout = this._ouvertes.has(r.titre);
-    return [tete(r.items.length > 3 && this._basculer(r, tout)), el("div", { class: tout ? "grille" : "rail" }, r.items.map((i) => this._tuile(i)))];
+    const tout = r.grille || this._ouvertes.has(r.titre); // le contenu d'un dossier est montre en entier
+    return [tete(!r.grille && r.items.length > 3 && this._basculer(r, tout)), el("div", { class: tout ? "grille" : "rail" }, r.items.map((i) => this._tuile(i)))];
   }
   _basculer(r, ouvert) {
     return el("button", { class: "lien", onclick: () => { ouvert ? this._ouvertes.delete(r.titre) : this._ouvertes.add(r.titre); const y = this._page.scrollTop; this._afficher(); this._page.scrollTop = y; } }, ouvert ? tr("Show less") : tr("See all"));
@@ -1637,10 +1638,10 @@ class SonosCatalogueLecteur extends HTMLElement {
 
   _fiche(page) {
     const { item, contenu } = page;
-    const artiste = item.type === "artiste";
+    const artiste = item.type === "artiste", dossier = item.type === "dossier";
     const n = contenu?.titres.length || 0;
     const total = contenu?.titres.reduce((s, t) => s + (t.duree || 0), 0) || 0;
-    const details = [item.artiste, !artiste && contenu && nombre(n), total > 0 && (total >= 3600 ? `${Math.floor(total / 3600)} h ${Math.round((total % 3600) / 60)} min` : `${Math.round(total / 60)} min`)].filter(Boolean).join(" · ");
+    const details = [item.artiste, !artiste && !dossier && contenu && nombre(n), total > 0 && (total >= 3600 ? `${Math.floor(total / 3600)} h ${Math.round((total % 3600) / 60)} min` : `${Math.round(total / 60)} min`)].filter(Boolean).join(" · ");
     return [
       item.image && el("div", { class: "halo" }, sur(item.image) && el("img", { alt: "", src: item.image })),
       el("button", { class: "rond", style: "margin:-6px 0 6px -10px", "aria-label": tr("Back"), onclick: () => this._reculer() }, icone("retour")),
@@ -1936,7 +1937,7 @@ class SonosCatalogueMini extends SonosCatalogueLecteur {
       blocs = [{ titre: "Pinned items", items: this._favoris() }, { titre: "Recently played", items: recents }, { titre: "Sonos playlists", items: this._sonos || [] },
         ...services.flatMap((s) => s.rangees.slice(0, 1).map((r) => ({ titre: r.titre, items: r.items.map((i) => ({ ...i, service: s.id })) })))];
     }
-    blocs = blocs.map((x) => ({ ...x, items: x.items.filter((i) => i.type !== "artiste") })).filter((x) => x.items.length);
+    blocs = blocs.map((x) => ({ ...x, items: x.items.filter((i) => !["artiste", "dossier"].includes(i.type)) })).filter((x) => x.items.length);
     const cle = JSON.stringify([texte.length > 1, this._cherchant, this._service?.id, this._panne, services.length, blocs.map((x) => x.items.map((i) => i.id))]);
     if (cle === this._musiqueCle) return;
     this._musiqueCle = cle;

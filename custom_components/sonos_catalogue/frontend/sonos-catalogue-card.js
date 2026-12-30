@@ -164,7 +164,7 @@ class SonosCatalogueCard extends HTMLElement {
     this._onglets.replaceChildren(...(services.length > 1 ? services : []).map((x) => el("button", {
       class: "onglet", role: "tab", "aria-selected": String(x === service), onclick: () => x !== this._service && this._choisirService(x),
     }, logo(x, ""), x.nom)));
-    this._champ.placeholder = { "radio.sonos.sali": tr("Search for a station"), "com.tunein.sonos": tr("Search for a station"), "com.apple.sonos-music": tr("Track or artist") }[service.id] || tr("Track, album, artist, playlist");
+    this._champ.placeholder = { "radio.sonos.sali": tr("Search for a station"), "com.tunein.sonos": tr("Search for a station"), "com.calmradio.api.sonos": tr("Search for a station"), "com.apple.sonos-music": tr("Track or artist") }[service.id] || tr("Track, album, artist, playlist");
     this._champ.value = "";
     this._effacer.toggleAttribute("hidden", true);
     clearTimeout(this._minuteur);
@@ -293,7 +293,7 @@ class SonosCatalogueCard extends HTMLElement {
   }
 
   _tuile(item) {
-    const artiste = item.type === "artiste";
+    const artiste = ["artiste", "dossier"].includes(item.type); // s'ouvre, sans pouvoir se lire
     return el("div", { class: `tuile ${item.type}` },
       this._pochette(item, "button", {
         "aria-label": tr(artiste ? "Open {x}" : "Play {x}", { x: item.titre }),
@@ -306,8 +306,8 @@ class SonosCatalogueCard extends HTMLElement {
   _rangee(r) {
     const titre = (suite) => el("div", { class: "titre-rangee" }, el("h3", {}, tr(r.titre)), suite);
     if (r.items[0]?.type === "titre") return [titre(), ...r.items.map((t) => this._piste(t))];
-    const ouverte = this._ouvertes.has(r.titre);
-    const lien = r.items.length > 4 && el("button", {
+    const ouverte = r.grille || this._ouvertes.has(r.titre); // le contenu d'un dossier est montre en entier
+    const lien = !r.grille && r.items.length > 4 && el("button", {
       class: "lien",
       onclick: () => { ouverte ? this._ouvertes.delete(r.titre) : this._ouvertes.add(r.titre); this._afficher(); },
     }, ouverte ? tr("Show less") : tr("See all"));
@@ -325,7 +325,7 @@ class SonosCatalogueCard extends HTMLElement {
 
   _page(page) {
     const { item, contenu } = page;
-    const jouable = item.type !== "artiste";
+    const jouable = !["artiste", "dossier"].includes(item.type);
     const total = contenu.titres.length;
     return [
       el("button", { class: "bouton", style: "margin-top:12px", onclick: () => { this._pile.pop(); this._afficher(); } }, icone("retour"), tr("Back")),
