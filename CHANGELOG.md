@@ -5,7 +5,12 @@
 ### New
 
 - **Calm Radio** is now supported: browse its categories, find a station by name and play it.
+- **YouSee** is now supported: browse, search and play tracks, albums and playlists.
 - **Folders**: the cards can now open the folders of a music service, for services whose home page is a list of categories.
+
+### Fixed
+
+- **Diagnostics**: the format of identifiers that contain an `@` is no longer hidden.
 
 ## 1.4.0
 

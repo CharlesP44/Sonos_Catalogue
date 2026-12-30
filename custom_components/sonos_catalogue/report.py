@@ -332,5 +332,6 @@ def _censor(value: Any, secrets: list[str]) -> Any:
     if isinstance(value, str):
         for secret in secrets:
             value = value.replace(secret, HIDDEN)
-        return EMAIL.sub(HIDDEN, value)
+        # Un identifiant est deja reduit a son format : un "@" n'y est pas une adresse.
+        return value if value.startswith("id: ") else EMAIL.sub(HIDDEN, value)
     return value

@@ -12,7 +12,7 @@ Browse your playlists, search for a track or a station and play it on your speak
 
 I use Sonos speakers at home, and I could not add Amazon Music to Music Assistant. So I decided to build my own solution, at first only for personal use.
 
-It then grew beyond that first need: the main music services are now supported (**Amazon Music, Apple Music, Spotify, Deezer, TuneIn and Calm Radio**, along with Sonos Radio), and I am sharing it with everyone who has Sonos speakers and Home Assistant.
+It then grew beyond that first need: the main music services are now supported (**Amazon Music, Apple Music, Spotify, Deezer, YouSee, TuneIn and Calm Radio**, along with Sonos Radio), and I am sharing it with everyone who has Sonos speakers and Home Assistant.
 
 ## ✨ What you can do
 
@@ -66,6 +66,7 @@ It then grew beyond that first need: the main music services are now supported (
 | **Apple Music** | ✅ | ✅ | ✅ |
 | **Spotify** | ✅ | ✅ | ✅ |
 | **Deezer** | ✅ | ✅ | ✅ |
+| **YouSee** | ✅ | ✅ | ✅ |
 | **Sonos Radio** | – | ✅ | ✅ |
 | **TuneIn** | – | ✅ | ✅ |
 | **Calm Radio** | – | ✅ | ✅ |
@@ -255,7 +256,7 @@ data:
   ramp: 300
 ```
 
-`play_playlist` works with Amazon Music, Apple Music, Spotify and Deezer. It looks in your own playlists first, then for a public playlist with exactly the same name. If two services have a playlist with that name, choose one with `service`: `amazon_music`, `apple_music`, `spotify` or `deezer`.
+`play_playlist` works with Amazon Music, Apple Music, Spotify, Deezer and YouSee. It looks in your own playlists first, then for a public playlist with exactly the same name. If two services have a playlist with that name, choose one with `service`: `amazon_music`, `apple_music`, `spotify` or `deezer`.
 
 Some shared Amazon Music playlists reach Sonos without any track, although they play in the Amazon Music app. When you start one, from an action or from the cards, the integration plays a public copy with exactly the same name. Its tracks can differ a little.
 
@@ -336,4 +337,4 @@ Thank you! 🙏
 
 This project is released under the MIT license. See the [LICENSE](LICENSE) file for details.
 
-**Disclaimer:** this integration is not affiliated with, maintained by or sponsored by Sonos, Amazon, Apple, Spotify, Deezer, TuneIn or Calm Radio. All names and trademarks belong to their respective owners.
+**Disclaimer:** this integration is not affiliated with, maintained by or sponsored by Sonos, Amazon, Apple, Spotify, Deezer, YouSee, TuneIn or Calm Radio. All names and trademarks belong to their respective owners.

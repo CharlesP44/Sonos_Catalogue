@@ -1,4 +1,4 @@
-"""Services ranges en dossiers, comme Calm Radio : genres, categories, puis stations."""
+"""Services ranges en dossiers : Calm Radio et ses stations, YouSee et ses playlists."""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.sonos_catalogue.catalogue import CALM, RADIO, Catalogue, account_items
+from custom_components.sonos_catalogue import player
+from custom_components.sonos_catalogue.catalogue import CALM, RADIO, YOUSEE, Catalogue, account_items
 from custom_components.sonos_catalogue.const import DOMAIN
 from custom_components.sonos_catalogue.session import SonosError
 
@@ -177,3 +178,69 @@ async def test_card_and_action(hass, hass_ws_client, sonos, entry):
             DOMAIN, "play_station", {"entity_id": "media_player.a", "station": "jazz"}, blocking=True
         )
     assert played == [(CALM, "station", "stream:706")]
+
+
+class Yousee:
+    """Comme YouSee : identifiants avec un "@", et longues listes sans total."""
+
+    size = 45
+
+    def item(self, kind: str, number: int) -> dict:
+        return {
+            "type": f"ITEM_{kind}",
+            "title": f"{kind} {number}",
+            "actions": ["ACTION_PLAY", "ACTION_FAVORITES"],
+            "resource": {"type": kind, "id": {"objectId": f"{kind.lower()}%40{number}"}},
+        }
+
+    async def get(self, path: str) -> dict:
+        if "/root/browse" in path:
+            return {"sections": {"items": [{"items": [folder("top@1", "My music")]}]}}
+        if "/containers/top%401/" in path:
+            return {"total": 1, "items": [folder("playlists", "Playlists")]}
+        if "/search?" in path:
+            album = {"type": "ALBUM", "name": "A", "id": {"objectId": "a@1"}, "summary": {"content": "Band"}}
+            track = {"type": "TRACK", "name": "T", "id": {"objectId": "t@1"}}
+            return {
+                "resourceOrder": ["TRACKS", "ALBUMS"],
+                "TRACKS": {"resources": [track]},
+                "ALBUMS": {"resources": [album]},
+            }
+        # Vingt elements par page au plus, meme si on en demande davantage.
+        start = int(path.split("offset=")[1].split("&")[0])
+        kind = "PLAYLIST" if "/containers/playlists/" in path else "TRACK"
+        found = [self.item(kind, n) for n in range(start, min(start + 20, self.size))]
+        return {"items": found} | ({"nextUri": "https://next"} if start + 20 < self.size else {})
+
+
+@pytest.fixture
+def yousee() -> Catalogue:
+    return Catalogue(Yousee(), "h", {"integration-id": YOUSEE, "service-id": 12807, "account-id": 4})
+
+
+async def test_yousee_home_folders_and_search(yousee):
+    assert titles(await yousee.home()) == {"My music": ["Playlists"]}
+    rows = (await yousee.browse("dossier", "playlists"))["rangees"]
+    assert [(row["titre"], len(row["items"])) for row in rows] == [("Playlists", 45)]
+    assert len(await yousee.own_playlists()) == 45
+    found = await yousee.search("love")
+    assert [(r["titre"], r["items"][0]["id"], r["items"][0]["artiste"]) for r in found] == [
+        ("Tracks", "t@1", ""),
+        ("Albums", "a@1", "Band"),
+    ]
+
+
+async def test_yousee_tracks_without_a_total(yousee):
+    assert len(await yousee.tracks("playlist", "playlist@1")) == 45
+    offset, total, count = 0, 1, 0
+    while offset < total:
+        page, offset, total = await yousee.tracks_page("playlist", "playlist@1", offset, 50)
+        count += len(page)
+    assert (count, offset, total) == (45, 45, 45)
+
+
+def test_yousee_address(yousee):
+    assert player.service_number(yousee.link) == 50
+    uri = player.track_uri("t@1", yousee.link)
+    assert ":t%401." in uri and "?sid=50&" in uri
+    assert player.parse_uri(uri) == ("t@1", 50)

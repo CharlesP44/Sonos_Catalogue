@@ -10,7 +10,7 @@ from typing import Any, NamedTuple
 from urllib.parse import quote, unquote
 from xml.sax.saxutils import escape
 
-from .catalogue import AMAZON, APPLE, DEEZER, DEEZER_US, SPOTIFY, SPOTIFY_US
+from .catalogue import AMAZON, APPLE, DEEZER, DEEZER_US, SPOTIFY, SPOTIFY_US, YOUSEE
 from .const import LOGGER
 
 CHUNK = 16  # maximum accepte par Sonos en un seul ordre
@@ -44,6 +44,8 @@ FORMATS = {
     APPLE: Format("x-sonos-http", ".mp4", 8232, "audio/aac"),
     SPOTIFY: Format("x-sonos-spotify", "", 8232, "audio/x-spotify"),
     DEEZER: Format("x-sonos-http", ".mp3", 8224, "audio/mpeg"),
+    # Provisoire : a confirmer avec l'adresse relevee sur une vraie enceinte.
+    YOUSEE: Format("x-sonos-http", ".mp4", 8232, "audio/mp4"),
 }
 DEEZER_FLAC = Format("x-sonos-http", ".flac", 8232, "audio/flac")
 SAME_FORMAT = {SPOTIFY_US: SPOTIFY, DEEZER_US: DEEZER}

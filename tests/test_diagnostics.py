@@ -227,6 +227,20 @@ async def test_folders_without_end(hass, hass_client, hass_client_no_auth, sonos
     assert max(f["level"] for f in folders) == 3
 
 
+async def test_identifiers_with_an_at_sign(hass, hass_client, hass_client_no_auth, sonos, ready):
+    """YouSee a des identifiants avec un "@" : leur format reste lisible, sans rien reveler."""
+    playlist = {"type": "PLAYLIST", "name": "a@b.fr", "id": {"objectId": "playlist@marie42"}}
+    folders, _ = await open_unknown(
+        hass, hass_client, hass_client_no_auth, sonos, ready,
+        {
+            "root/browse": {"sections": {"items": [{"items": [folder("genre:1")]}]}},
+            "genre%3A1/resources": {"items": [playlist]},
+        },
+    )  # fmt: skip
+    shown = folders[0]["resources"]["structure"]["items"]["items"]
+    assert shown == [{"type": "PLAYLIST", "name": "text", "id": {"objectId": "id: playlist@x"}}]
+
+
 def test_error_codes():
     for code in ("ERROR_NOT_SUPPORTED", "Client.ServiceUnknownError", "404", 500):
         assert shape({"errorCode": code}) == {"errorCode": code}

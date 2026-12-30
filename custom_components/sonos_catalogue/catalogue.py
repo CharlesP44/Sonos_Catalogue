@@ -26,6 +26,7 @@ DEEZER = "com.deezer.sonos"
 DEEZER_US = "com.deezer.sonos.us"
 TUNEIN = "com.tunein.sonos"
 CALM = "com.calmradio.api.sonos"
+YOUSEE = "dk.yousee.sonos"
 # Services dont la lecture a ete verifiee sur de vraies enceintes.
 SUPPORTED = {
     AMAZON: "Amazon Music",
@@ -37,10 +38,13 @@ SUPPORTED = {
     RADIO: "Sonos Radio",
     TUNEIN: "TuneIn",
     CALM: "Calm Radio",
+    YOUSEE: "YouSee",
 }
 STATIONS_ONLY = (RADIO, TUNEIN, CALM)
 # Services ranges en dossiers : leur accueil n'est qu'une liste de categories.
-FOLDERS = (CALM,)
+FOLDERS = (CALM, YOUSEE)
+# Services sans podcast : tous leurs titres sont de la musique, quel que soit leur identifiant.
+MUSIC_ONLY = (YOUSEE,)
 # Services que Sonos ne sait pas chercher : la recherche se fait dans leurs dossiers.
 NOT_SEARCHABLE = (CALM,)
 # Titres demandes d'abord, puis a chaque page. Apple decoupe ses listes en blocs
@@ -56,6 +60,8 @@ FOLDER_LIMIT = 100  # dossiers lus au plus
 CONTENT_KEPT = 21600  # secondes pendant lesquelles la liste des stations est gardee
 PARTIAL_KEPT = 60  # la meme, quand un dossier n'a pas repondu
 FOUND_LIMIT = 50
+ROW_LIMIT = 50  # elements montres par dossier sur l'accueil
+LIST_LIMIT = 500  # titres lus au plus dans une liste
 
 
 # Noms simples pour les actions ; un compte americain a parfois un autre identifiant.
@@ -64,6 +70,7 @@ PLAYLIST_SERVICES = {
     "apple_music": (APPLE,),
     "spotify": (SPOTIFY, SPOTIFY_US),
     "deezer": (DEEZER, DEEZER_US),
+    "yousee": (YOUSEE,),
 }
 
 
@@ -96,7 +103,7 @@ async def account_items(catalogues: dict[str, Catalogue], name: str, count: int)
     seen = set()
     for item in await next(iter(catalogues.values())).account_list(name, count):
         source = next((c for c in catalogues.values() if c.owns(item)), None)
-        found = _normalize([item]) if source else []
+        found = source.clean([item]) if source else []
         if source and found and (source.key, found[0]["id"]) not in seen:
             seen.add((source.key, found[0]["id"]))
             result.append({**found[0], **source.known(found[0]), "service": source.key})
@@ -132,6 +139,10 @@ class Catalogue:
             "username": self._username,
         }
 
+    def clean(self, items: list[dict[str, Any]] | None, folders: bool = False) -> list[dict[str, Any]]:
+        """Elements jouables de ce service, et ses dossiers sur demande."""
+        return _normalize(items, folders, self.key in MUSIC_ONLY)
+
     async def account_list(self, name: str, count: int) -> list[dict[str, Any]]:
         """Liste du compte Sonos ("history" ou "favorites")."""
         if not self.owner:
@@ -152,13 +163,13 @@ class Catalogue:
         """Artiste, album et radio du titre en cours."""
         page = await self.session.get(f"{self._v2}/tracks/{quote(track_id, safe='')}/nowplaying")
         item = page.get("item") or {}
-        found = next(iter(_normalize([item])), None)
+        found = next(iter(self.clean([item])), None)
         related = [
             {**action, "type": "ITEM_STATION", "title": item.get("title", ""), "images": item.get("images")}
             for action in item.get("customActions") or []
             if action.get("action") == "ACTION_PLAY_STATION"
         ]
-        return {"titre": found, "radio": next(iter(_normalize(related)), None)}
+        return {"titre": found, "radio": next(iter(self.clean(related)), None)}
 
     @property
     def _v2(self) -> str:
@@ -178,7 +189,7 @@ class Catalogue:
         return [
             {"nom": item["titre"], "type": kind, "id": item["id"], "image": item["image"]}
             for kind, items in (("perso", own), ("suivie", followed))
-            for item in _normalize(items)
+            for item in self.clean(items)
             if item["type"] == "playlist"
         ]
 
@@ -192,7 +203,7 @@ class Catalogue:
             items = await self._apple_playlists(strict=True)
         else:
             items = await self._resources("containers", "playlists")
-        return [item for item in _normalize(items) if item["type"] == "playlist"]
+        return [item for item in self.clean(items) if item["type"] == "playlist"]
 
     async def home(self) -> list[dict[str, Any]]:
         """Rangees de la page d'accueil, hors playlists suivies."""
@@ -203,7 +214,7 @@ class Catalogue:
             rows = [
                 {
                     "titre": section.get("title", ""),
-                    "items": [i for i in _normalize(section.get("items")) if i["type"] == "station"],
+                    "items": [i for i in self.clean(section.get("items")) if i["type"] == "station"],
                 }
                 for section in (page.get("sections") or {}).get("items") or []
             ]
@@ -213,14 +224,14 @@ class Catalogue:
             self._own_lists(),
         )
         rows = [
-            {"titre": section.get("title", ""), "items": _normalize(section.get("items"))}
+            {"titre": section.get("title", ""), "items": self.clean(section.get("items"))}
             for section in (page.get("sections") or {}).get("items") or []
             if "library%3Aplaylists%3Afollowed" not in section.get("id", "")
         ]
         for row in rows:
             row["items"] = [i for i in row["items"] if i["type"] in ("playlist", "album", "station")]
         rows = [row for row in rows if row["items"]]
-        if mine := _normalize(own):
+        if mine := self.clean(own):
             if self.key == AMAZON:  # ses playlists sont deja dans la premiere rangee
                 rows.insert(2, {"titre": "Your albums", "items": mine})
             else:
@@ -233,15 +244,17 @@ class Catalogue:
         items = [
             item
             for section in (page.get("sections") or {}).get("items") or []
-            for item in _normalize(section.get("items"), folders=True)
+            for item in self.clean(section.get("items"), folders=True)
         ]
         folders = [item for item in items if item["type"] == "dossier"]
         rows = [{"titre": "Highlights", "items": [item for item in items if item["type"] != "dossier"]}]
-        for folder, content in zip(folders, await self._read_folders(folders), strict=True):
+        for folder, content in zip(folders, await self._read_folders(folders, ROW_LIMIT), strict=True):
             rows.append({"titre": folder["titre"], "items": content})
         return [row for row in rows if row["items"]]
 
-    async def _read_folders(self, folders: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    async def _read_folders(
+        self, folders: list[dict[str, Any]], limit: int = LIST_LIMIT
+    ) -> list[list[dict[str, Any]]]:
         """Contenu de plusieurs dossiers. Un dossier en panne est vide, sauf s'ils le sont tous."""
         slots = asyncio.Semaphore(PARALLEL)
         failures: list[SonosError] = []
@@ -249,7 +262,8 @@ class Catalogue:
         async def read(folder: dict[str, Any]) -> list[dict[str, Any]]:
             async with slots:
                 try:
-                    return _normalize(await self._resources("containers", folder["id"]), folders=True)
+                    items = await self._resources("containers", folder["id"], limit)
+                    return self.clean(items, folders=True)
                 except SonosSessionExpired:
                     raise
                 except SonosError as err:
@@ -368,14 +382,14 @@ class Catalogue:
         )
         order = [k for k in result.get("resourceOrder") or names if k in names]
         rows = [
-            {"titre": names[k], "items": _normalize((result.get(k) or {}).get("resources"))} for k in order
+            {"titre": names[k], "items": self.clean((result.get(k) or {}).get("resources"))} for k in order
         ]
         return [row for row in rows if row["items"]]
 
     async def browse(self, kind: str, object_id: str) -> dict[str, Any]:
         """Contenu d'une playlist, d'un album, d'un artiste ou d'un dossier."""
         if kind == "dossier":
-            items = _normalize(await self._resources("containers", object_id), folders=True)
+            items = self.clean(await self._resources("containers", object_id), folders=True)
             return {"titres": [], "rangees": [row | {"grille": True} for row in _by_kind(items)]}
         if kind != "artiste":
             return {"titres": await self.tracks(kind, object_id), "rangees": []}
@@ -385,12 +399,12 @@ class Catalogue:
             for section in (page.get("sections") or {}).get("items") or []
             for item in section.get("items") or []
         ]
-        rows = [{"titre": "Highlights", "items": _normalize(raw)}]
+        rows = [{"titre": "Highlights", "items": self.clean(raw)}]
         for item in raw:
             container = unquote(item.get("resource", {}).get("id", {}).get("objectId", ""))
             if container.endswith(("/releases", "/related-artists")) or ARTIST_LISTS.match(container):
                 try:
-                    found = _normalize(await self._resources("containers", container, 50))
+                    found = self.clean(await self._resources("containers", container, 50))
                 except SonosSessionExpired:
                     raise
                 except SonosError:
@@ -402,11 +416,11 @@ class Catalogue:
         """Titres jouables d'une playlist ou d'un album."""
         if kind == "album":
             page = await self.session.get(f"{self._v2}/albums/{quote(object_id, safe='')}/browse?muse2=true")
-            items = _normalize((page.get("tracks") or {}).get("items"))
+            items = self.clean((page.get("tracks") or {}).get("items"))
             for item in items:
                 item["album"] = item["album"] or page.get("title", "")
         else:
-            items = _normalize(await self._resources("playlists", object_id))
+            items = self.clean(await self._resources("playlists", object_id))
         return [item for item in items if item["type"] == "titre"]
 
     async def tracks_page(
@@ -423,20 +437,28 @@ class Catalogue:
         raw = page.get("items") or []
         after = offset + len(raw)
         # Une page vide marque la fin, quel que soit le total annonce.
-        total = min(int(page.get("total") or 0), 500) if raw else after
-        return [t for t in _normalize(raw) if t["type"] == "titre"], after, total
+        total = min(int(page.get("total") or 0), LIST_LIMIT) if raw else after
+        if raw and page.get("total") is None:  # total inconnu : seule l'annonce d'une suite compte
+            total = LIST_LIMIT if page.get("nextUri") else after
+        return [t for t in self.clean(raw) if t["type"] == "titre"], after, total
 
-    async def _resources(self, collection: str, object_id: str, limit: int = 500) -> list[dict[str, Any]]:
+    async def _resources(
+        self, collection: str, object_id: str, limit: int = LIST_LIMIT
+    ) -> list[dict[str, Any]]:
         async def read(offset: int) -> tuple[list[dict[str, Any]], int]:
             page = await self.session.get(
                 f"{self._v2}/{collection}/{quote(object_id, safe='')}"
                 f"/resources?count={self.page}&offset={offset}&muse2=true"
             )
-            return page.get("items") or [], int(page.get("total") or 0)
+            found = page.get("items") or []
+            total = page.get("total")
+            if total is None and page.get("nextUri"):  # total inconnu, mais il y a une suite
+                total = offset + len(found) + 1
+            return found, int(total or 0)
 
         items, total = await read(0)
         total = min(total, limit)
-        if len(items) == self.page and total > self.page:
+        if len(items) == self.page and total > self.page + 1:
             # La suite d'un seul coup, quatre pages a la fois.
             offsets = list(range(self.page, total, self.page))
             for index in range(0, len(offsets), PARALLEL):
@@ -444,10 +466,11 @@ class Catalogue:
                 items += [item for batch, _ in pages for item in batch]
             return items[:limit]
         while items and len(items) < total:
-            batch, _ = await read(len(items))
+            batch, known = await read(len(items))
             if not batch:
                 break
             items += batch
+            total = max(total, min(known, limit))
         return items[:limit]
 
 
@@ -492,7 +515,9 @@ def _by_kind(items: list[dict[str, Any]], limit: int | None = None) -> list[dict
     return [row for row in rows if row["items"]]
 
 
-def _normalize(items: list[dict[str, Any]] | None, folders: bool = False) -> list[dict[str, Any]]:
+def _normalize(
+    items: list[dict[str, Any]] | None, folders: bool = False, music_only: bool = False
+) -> list[dict[str, Any]]:
     """Ramener les deux formats de Sonos a un seul. Les dossiers sont ignores, sauf demande."""
     result = []
     for item in items or []:
@@ -506,7 +531,7 @@ def _normalize(items: list[dict[str, Any]] | None, folders: bool = False) -> lis
         if not isinstance(raw_id, dict):
             raw_id = (item.get("resource") or {}).get("id") or {}
         object_id = unquote(raw_id.get("objectId", ""))
-        if not kind or not object_id or (kind == "titre" and not TRACKS.match(object_id)):
+        if not kind or not object_id or (kind == "titre" and not music_only and not TRACKS.match(object_id)):
             continue
         if kind in ("titre", "playlist") and "ACTION_PLAY" not in (item.get("actions") or ["ACTION_PLAY"]):
             continue
@@ -516,6 +541,9 @@ def _normalize(items: list[dict[str, Any]] | None, folders: bool = False) -> lis
         image = images.get("tile1x1") if isinstance(images, dict) else (images[0] or {}).get("url")
         extra = _defaults(item.get("defaults") or (item.get("resource") or {}).get("defaults"))
         artists = ", ".join(a["name"] for a in item.get("artists") or [] if a.get("name"))
+        summary = item.get("summary")
+        if music_only and not artists and isinstance(summary, dict):
+            artists = str(summary.get("content") or "")
         in_album = extra.get("containerType") == "ALBUM"
         result.append(
             {
