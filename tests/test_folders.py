@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -240,7 +240,21 @@ async def test_yousee_tracks_without_a_total(yousee):
 
 
 def test_yousee_address(yousee):
-    assert player.service_number(yousee.link) == 50
-    uri = player.track_uri("t@1", yousee.link)
-    assert ":t%401." in uri and "?sid=50&" in uri
-    assert player.parse_uri(uri) == ("t@1", 50)
+    """Adresses relevees sur une enceinte."""
+    track = "catalog:track@~yousee.catalog/tracks/89683893"
+    uri = player.track_uri(track, yousee.link)
+    assert uri == (
+        "x-sonos-http:catalog%3atrack%40%7eyousee.catalog%2ftracks%2f89683893.mp4?sid=50&flags=8232&sn=4"
+    )
+    assert player.parse_uri(uri) == (track, 50)
+
+
+def test_yousee_playlist_in_one_order(yousee):
+    leader = Mock()
+    leader.avTransport.AddURIToQueue.return_value = {"NumTracksAdded": "182"}
+    playlist = {"type": "playlist", "id": "user:playlist@#user/playlists/1", "titre": "P"}
+    assert player.add_container(leader, playlist, yousee.link, 1) == 182
+    order = dict(leader.avTransport.AddURIToQueue.call_args.args[0])
+    assert order["EnqueuedURI"] == (
+        "x-rincon-cpcontainer:00060000user%3aplaylist%40%23user%2fplaylists%2f1?sid=50&flags=0&sn=4"
+    )
