@@ -567,7 +567,7 @@ class SonosCatalogueLecteur extends HTMLElement {
     return {
       absent, titre, radio, joue, muette,
       qui: a.media_artist || (radio ? (a.media_channel !== titre ? a.media_channel : tr("Live radio")) : a.media_album_name || ""),
-      image: a.entity_picture || memoire[a.media_channel] || memoire[titre] || "",
+      image: this._secours?.get(a.media_content_id) || a.entity_picture || memoire[a.media_channel] || memoire[titre] || "",
       duree: a.media_duration || 0, position: a.media_position || 0, vu: a.media_position_updated_at,
       melange: !!a.shuffle, repete: a.repeat || "off", rang: a.queue_position, taille: a.queue_size,
     };
@@ -596,11 +596,13 @@ class SonosCatalogueLecteur extends HTMLElement {
       n.disabled = i.radio || i.muette || !i.titre;
     });
     if (i.radio && !i.image) this._chercherPochette(i.titre);
+    const secourir = this._secoursDe(this._chef(), i);
+    if (!i.image) secourir();
     this._lecteur.classList.toggle("anime", i.joue && this._anime());
     this._marquerMinuterie();
     if (i.image !== this._image) {
       this._image = i.image;
-      r.art.forEach((n) => this._remplir(n, i.image));
+      r.art.forEach((n) => this._remplir(n, i.image, secourir));
       this._ambiance(i.image);
     }
     if (!this._glisse) {
@@ -1214,6 +1216,22 @@ class SonosCatalogueLecteur extends HTMLElement {
       if (s?.image) this._garderPochette(titre, s.image);
     } catch (_) { /* la pochette est facultative */ }
   }
+  /* L'enceinte ne sait pas toujours fournir la pochette d'un titre (YouSee) : on la demande une fois au catalogue. */
+  _secoursDe(chef, i) {
+    const lu = () => this._etat(chef)?.attributes.media_content_id, adresse = lu();
+    return async () => {
+      const connues = (this._secours ??= new Map());
+      if (!adresse || i.radio || i.absent || !i.titre || connues.has(adresse) || lu() !== adresse) return;
+      if (connues.size > 50) connues.delete(connues.keys().next().value);
+      connues.set(adresse, "");
+      try {
+        const { image } = await this._ws("pochette", { enceinte: chef });
+        if (!image || lu() !== adresse) return;
+        connues.set(adresse, image);
+        this._actualiser();
+      } catch (_) { /* la pochette est facultative */ }
+    };
+  }
   _garderPochette(titre, image) {
     const p = Object.entries(lireMem("pochettes", {})).filter(([k]) => k !== titre).slice(-49);
     garder("pochettes", Object.fromEntries([...p, [titre, image]]));
@@ -1579,15 +1597,15 @@ class SonosCatalogueLecteur extends HTMLElement {
     return true;
   }
 
-  _remplir(boite, url) {
+  _remplir(boite, url, rate) {
     boite.querySelector("img")?.remove();
     if (!sur(url)) return;
     const img = el("img", { alt: "", loading: "lazy", decoding: "async" });
-    img.addEventListener("error", () => img.remove());
+    img.addEventListener("error", () => { img.remove(); rate?.(); });
     img.src = url;
     boite.append(img);
   }
-  _pochette(item) { const b = el("span", { class: "pochette" }, icone("note")); this._remplir(b, item.image); return b; }
+  _pochette(item, rate) { const b = el("span", { class: "pochette" }, icone("note")); this._remplir(b, item.image, rate); return b; }
 
   _tuile(item) {
     const dossier = item.type === "dossier", jouable = item.type !== "artiste" && !dossier, station = ["station", "playlist_sonos"].includes(item.type);
@@ -2163,10 +2181,12 @@ class SonosCatalogueSysteme extends SonosCatalogueCarte {
   }
   _zoneDe({ chef, membres }) {
     const i = this._infosDe(chef), origine = this._origine(chef), ouvert = this._ouvert === chef, noms = membres.map((x) => this._nom(x)).join(", ");
+    const secourir = this._secoursDe(chef, i);
+    if (!i.image) secourir();
     const ouvrir = () => { this._activer(membres.includes(this._active) ? this._active : membres[0]); if (this._config.lien) this._naviguer(this._config.lien); };
     return el("section", { class: `zone${membres.includes(this._active) ? " ici" : ""}`, "aria-label": noms },
       el("button", { class: "noms", "aria-label": tr("Control {x}", { x: noms }), onclick: ouvrir }, membres.map((x) => el("span", { class: "coupe" }, this._nom(x)))),
-      el("div", { class: "quoi" }, this._pochette(i),
+      el("div", { class: "quoi" }, this._pochette(i, secourir),
         el("div", { class: "texte" }, el("b", { class: "coupe" }, i.absent ? tr("Speaker unavailable") : i.titre || tr("Nothing playing")),
           i.titre && el("small", { class: "origine" }, origine ? logo(origine, "") : "", el("span", { class: "coupe" }, i.qui))),
         el("button", { class: "rond", "aria-expanded": String(ouvert), "aria-label": tr("Speakers of {x}", { x: noms }), onclick: () => { this._ouvert = ouvert ? null : chef; this._actualiser(); } }, icone("enceintes")),

@@ -258,3 +258,23 @@ def test_yousee_playlist_in_one_order(yousee):
     assert order["EnqueuedURI"] == (
         "x-rincon-cpcontainer:00060000user%3aplaylist%40%23user%2fplaylists%2f1?sid=50&flags=0&sn=4"
     )
+
+
+@pytest.mark.parametrize("page", [True, False])
+async def test_yousee_artwork(yousee, page):
+    """La page du titre, sinon la recherche, et seulement pour ce titre."""
+    images = {"images": {"tile1x1": "https://a/1.png"}}
+    track = {"type": "TRACK", "name": "T", "id": {"objectId": "t%401"}, **images}
+
+    async def get(path: str) -> dict:
+        if "/nowplaying" in path:
+            if page:
+                return {"item": {"type": "ITEM_TRACK", "title": "T", "resource": track, **images}}
+            raise SonosError("no page")
+        return {"resourceOrder": ["TRACKS"], "TRACKS": {"resources": [track]}}
+
+    with patch.object(yousee.session, "get", get):
+        assert await yousee.artwork("t@1", "T Band") == "https://a/1.png"
+        if not page:
+            assert await yousee.artwork("t@2", "T Band") == ""
+            assert await yousee.artwork("t@1", "") == ""

@@ -15,6 +15,7 @@ from typing import Any
 import unicodedata
 from urllib.parse import quote, unquote
 
+from .const import LOGGER
 from .session import SonosError, SonosSession, SonosSessionExpired
 
 AMAZON = "com.amazonmusic.sonos"
@@ -170,6 +171,20 @@ class Catalogue:
             if action.get("action") == "ACTION_PLAY_STATION"
         ]
         return {"titre": found, "radio": next(iter(self.clean(related)), None)}
+
+    async def artwork(self, track_id: str, words: str) -> str:
+        """Pochette d'un titre que l'enceinte ne sait pas fournir : sa page, sinon la recherche."""
+        try:
+            found = (await self.playing(track_id))["titre"]
+            if found and found["image"]:
+                return found["image"]
+        except SonosSessionExpired:
+            raise
+        except SonosError as err:
+            LOGGER.debug("No page for the current track: %s", err)
+        rows = await self.search(words) if words else []
+        items = [item for row in rows for item in row["items"]]
+        return next((i["image"] for i in items if i["type"] == "titre" and i["id"] == track_id), "")
 
     @property
     def _v2(self) -> str:

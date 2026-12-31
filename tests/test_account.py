@@ -99,6 +99,11 @@ async def test_playing(hass, sonos, ready, hass_ws_client, monkeypatch):
     found = (await ask(hass, hass_ws_client, "en_cours", enceinte=speaker))["result"]
     assert (found["titre"]["artiste_id"], found["titre"]["album_id"]) == ("ar1", "al1")
     assert (found["radio"]["id"], found["service"], found["fondu"]) == ("radio-track-1", AMAZON, False)
+    sonos.playing["item"]["images"] = {"tile1x1": "https://example.com/art.jpg"}
+    answer = await ask(hass, hass_ws_client, "pochette", enceinte=speaker)
+    assert answer["result"] == {"image": "https://example.com/art.jpg"}
+    monkeypatch.setattr(player, "parse_uri", lambda uri: None)
+    assert (await ask(hass, hass_ws_client, "pochette", enceinte=speaker))["result"] == {"image": ""}
     answer = await ask(hass, hass_ws_client, "fondu", enceinte=speaker, actif=True)
     assert answer["result"] == {"fondu": True}
     assert fades == [True]

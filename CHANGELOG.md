@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- **Artwork**: when a speaker cannot provide the artwork of the current track, the cards now take it from the music service.
 - **Diagnostics**: the format of identifiers that contain an `@` is no longer hidden.
 
 ## 1.4.0
