@@ -170,8 +170,9 @@ h1,h2,h3,p{margin:0}
 .pochette{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--creux);color:var(--gris)}
 .pochette>svg{position:absolute;inset:0;margin:auto;width:36%;height:36%;opacity:.6}
 .pochette img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.nomme{position:absolute;inset:0;display:grid;place-items:center;padding:12%;background:var(--creux);color:var(--encre);font-size:17px;font-weight:650;line-height:1.25;text-align:center}
-.nomme>span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;max-width:100%}
+.nomme{position:absolute;inset:0;display:flex;padding:12px;background:var(--creux);color:var(--encre);font-size:17px;font-weight:650;line-height:1.25}
+.tuile.artiste .nomme{align-items:center;justify-content:center;padding:12%}
+.nomme>span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;max-width:100%}
 .tuile{position:relative}
 .tuile>button:first-child{display:block;width:100%}
 .tuile.artiste .pochette{border-radius:50%}
@@ -543,7 +544,7 @@ class SonosCatalogueLecteur extends HTMLElement {
     this._chargerSonos();
     this._chargerCompte();
     // Lire les autres services d'avance : en changer devient immediat.
-    setTimeout(async () => { for (const x of s) if (x !== this._service) await this._decouvrir(x); }, 1500);
+    setTimeout(async () => { for (const x of s) if (x !== this._service) await this._decouvrir(x); this._rafraichirAccueil(); }, 1500);
   }
 
   /* ---------- page de depart : le lien, puis le choix de l'utilisateur, puis celui de la carte ---------- */
@@ -1312,7 +1313,12 @@ class SonosCatalogueLecteur extends HTMLElement {
   /* L'historique Sonos connait aussi ce qui est lance depuis l'appli ; la memoire locale prend le relais sinon. */
   _recents() {
     const vus = new Set(), ici = lireMem("recents", []).filter((x) => this._dispo(x));
-    return [...(this._compte?.recents.length ? [] : ici), ...(this._compte?.recents || [])].filter((x) => !vus.has(x.id) && vus.add(x.id)).slice(0, 20);
+    return [...(this._compte?.recents.length ? [] : ici), ...(this._compte?.recents || [])].filter((x) => !vus.has(x.id) && vus.add(x.id)).slice(0, 20).map((x) => (sur(x.image) ? x : { ...x, image: this._imageConnue(x) }));
+  }
+  /* L'historique Sonos oublie souvent la pochette : reprendre celle du service, pour le meme element ou le meme nom. */
+  _imageConnue(x) {
+    const memes = (this._accueil?.services.find((s) => s.id === x.service)?.rangees || []).flatMap((r) => r.items).filter((i) => i.type === x.type && sur(i.image));
+    return (memes.find((i) => i.id === x.id) || memes.find((i) => i.titre === x.titre))?.image || "";
   }
   _choisirTV() {
     return this._enceintes.map((e) => e.entity).filter((id) => {

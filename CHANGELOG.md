@@ -18,7 +18,7 @@
 
 - **Mini player**: with a small fixed height, the buttons no longer overlap, and the lists use the whole card.
 - **Full player**: opened from another card, it now shows the speaker selected on that card.
-- **Missing artwork**: the tile shows the name of the music instead of a music note.
+- **Missing artwork**: recently played music takes its artwork from the music service, and a tile without artwork shows the name of the music.
 - **Artwork**: when a speaker cannot provide the artwork of the current track, the cards now take it from the music service.
 - **Diagnostics**: the format of identifiers that contain an `@` is no longer hidden.
 
