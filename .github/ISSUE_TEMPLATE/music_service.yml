@@ -19,7 +19,9 @@ body:
         4. Open the file and check that the service you want appears in the `services` list.
         5. Drop the file in the **Diagnostics** box below.
 
-        The file contains the structure of the answers from Sonos and the models of your speakers. It says nothing about your other integrations. Your email address, password, session, account identifiers, names and titles are left out.
+        **One more thing:** the address your speaker uses to play the service. [Step 4 of the guide](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md#4-copy-the-playback-address) shows where to find it.
+
+        The diagnostics file contains the structure of the answers from Sonos and the models of your speakers. It says nothing about your other integrations. Your email address, password, session, account identifiers, names and titles are left out.
 
         A request does not guarantee that the service can be added: it depends on what Sonos makes available.
 
@@ -37,6 +39,15 @@ body:
     attributes:
       label: "Diagnostics"
       description: "Drop the downloaded file here. Do not paste its content."
+    validations:
+      required: true
+
+  - type: textarea
+    id: address
+    attributes:
+      label: "Playback address"
+      description: "The address your speaker uses to play this service, and what was playing. [Step 4 of the guide](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md#4-copy-the-playback-address) explains how to find it. Do not drop the file of the Sonos integration here: it can contain private information. Remove any email address, user name, password or token. Write \"Not found\" if you cannot find it."
+      placeholder: "Live station: x-sonosapi-stream:station%3a12345?sid=48&flags=8224&sn=3"
     validations:
       required: true
 
