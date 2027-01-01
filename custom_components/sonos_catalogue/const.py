@@ -14,7 +14,7 @@ UPDATE_INTERVAL = timedelta(hours=6)
 # Jamais plus d'une connexion automatique par heure, pour ne pas bloquer le compte.
 MIN_LOGIN_INTERVAL = timedelta(hours=1)
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"  # la meme que dans manifest.json
 CONF_KEEP = "keep_password"
 CONF_SERVICES = "services"
 CONF_OFFERED = "offered"  # services proposes lors du dernier choix

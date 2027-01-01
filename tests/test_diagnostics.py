@@ -2,11 +2,13 @@
 
 import base64
 import json
+from pathlib import Path
 import re
 
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 
+from custom_components.sonos_catalogue import const
 from custom_components.sonos_catalogue.report import FILE, HIDDEN, URL, shape
 from custom_components.sonos_catalogue.session import SonosError
 
@@ -249,3 +251,10 @@ def test_error_codes():
         "reason": "text",
     }
     assert shape({"errorCode": 987654321}) == {"errorCode": "int"}
+
+
+def test_version_matches_the_manifest() -> None:
+    """Le fichier de diagnostic annonce la version installee."""
+    manifest = Path(const.__file__).with_name("manifest.json")
+    installed = json.loads(manifest.read_text(encoding="utf-8"))["version"]
+    assert installed.partition("b")[0] == const.VERSION

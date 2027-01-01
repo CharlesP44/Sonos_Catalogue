@@ -147,6 +147,20 @@ groups:
 | `title` | Your sound system | Title of the home page. |
 | `groups` | None | Ready-made groups: `name`, then `speakers` (with `entity` and `volume`). |
 | `animated_background` | `true` | Animated background based on the artwork. |
+| `start_page` | `home` | Page shown when the player opens: `home`, or the name of a service, for example `Apple Music`. |
+| `home_sections` | All | Sections of the home page, in the order you want. The ones you leave out are hidden. |
+
+The sections are `presets`, `recently_played`, `services`, `pinned`, `sonos_favourites`, `sonos_playlists` and `sources`. For example, to start with the music and hide the presets:
+
+```yaml
+type: custom:sonos-catalogue-player
+home_sections:
+  - recently_played
+  - services
+  - pinned
+```
+
+Each Home Assistant user can choose their own start page in the player: open the track being played, then `More options > Open the player on`. This choice comes before `start_page`. A link can also open a given page: `/my-dashboard/player?sonos_start=apple-music`.
 
 Only Home Assistant administrators can create schedules on the automatic music page.
 
@@ -184,6 +198,7 @@ speakers:
 | `link` | None | View of the full player, opened by the button at the top left. |
 | `theme` | `glassy` | `classic`, `glassy` or `sonos`. |
 | `height` | Automatic | Fixed height, in pixels. |
+| `choose_music` | `inline` | **Choose music** button: `inline` opens the list in the card, `popup` in a window, `hidden` removes the button. |
 | `start` | Last used | Speaker selected when the card opens. |
 | `speakers`, `groups` | | Same as the full player. |
 
@@ -216,6 +231,7 @@ Options of these two cards:
 | `link` | None | View of the full player, opened by tapping the room or the track. |
 | `theme` | `sonos` | `classic`, `glassy` or `sonos`. |
 | `title` | Your sound system | Title of the System card. Leave it empty (`""`) to hide it. |
+| `track_buttons` | `false` | Bar card only: `true` also shows the previous and next buttons on a narrow card, on their own row. |
 | `start` | Last used | Speaker selected when the card opens. |
 | `speakers` | All | Speakers to show, each with an optional name. |
 
