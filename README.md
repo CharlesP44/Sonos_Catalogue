@@ -19,7 +19,8 @@ It then grew beyond that first need: the main music services are now supported (
 **Browse and search**
 
 -   Open the playlists, albums, artists and stations of each music service.
--   Search for a track, an album, an artist, a playlist or a radio station.
+-   Search for a track, an album, an artist, a playlist or a radio station, and show only the kind of result you want.
+-   Choose the page on which the player opens: home, or your favourite service.
 -   Pin your favourites to the home page and find what you played recently, on every service.
 -   From the current track, go to its artist or album, or start its radio.
 
@@ -71,7 +72,7 @@ It then grew beyond that first need: the main music services are now supported (
 | **TuneIn** | – | ✅ | ✅ |
 | **Calm Radio** | – | ✅ | ✅ |
 
-Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. TuneIn shows live radio stations only, not podcasts or genre folders. Calm Radio stations are arranged by category; the search looks at the names of the stations and categories. Stations with a small padlock on their artwork are reserved for Calm Radio Premium members: without a subscription, they do not start.
+Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. In Apple Music, Sonos only searches artists and tracks: open an artist to see the albums. TuneIn shows live radio stations only, not podcasts or genre folders. Calm Radio stations are arranged by category; the search looks at the names of the stations and categories. Stations with a small padlock on their artwork are reserved for Calm Radio Premium members: without a subscription, they do not start.
 
 Is your music service missing? **[Read how to request it](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md)**: no technical knowledge is needed.
 
@@ -175,7 +176,7 @@ speakers:
     name: Emma's room
 ```
 
-Put each player in its own view, then choose who sees it in the **Visibility** tab of the view settings. Pinned items, presets and saved groups belong to each Home Assistant user. The music services and the recently played list are shared, as they come from the same Sonos account.
+Put each player in its own view, then choose who sees it in the **Visibility** tab of the view settings. Pinned items, presets, saved groups and the start page belong to each Home Assistant user. The music services and the recently played list are shared, as they come from the same Sonos account.
 
 This only changes what is shown: it is not a parental control.
 
@@ -195,12 +196,22 @@ speakers:
 
 | Option | Default | Purpose |
 | :--- | :--- | :--- |
-| `link` | None | View of the full player, opened by the button at the top left. |
+| `link` | None | View of the full player, opened by the button at the top left. It opens with the speaker selected on this card. |
 | `theme` | `glassy` | `classic`, `glassy` or `sonos`. |
 | `height` | Automatic | Fixed height, in pixels. |
 | `choose_music` | `inline` | **Choose music** button: `inline` opens the list in the card, `popup` in a window, `hidden` removes the button. |
 | `start` | Last used | Speaker selected when the card opens. |
 | `speakers`, `groups` | | Same as the full player. |
+
+For a small space, for example a tablet, set a low `height` and open the list of music in a window:
+
+```yaml
+type: custom:sonos-catalogue-mini
+theme: sonos
+height: 292
+choose_music: popup
+link: /my-dashboard/player
+```
 
 ### Sonos Catalogue System
 
@@ -217,18 +228,19 @@ link: /my-dashboard/player
 
 <img src="images/playback-bar.png" alt="Sonos Catalogue Bar" width="820"/>
 
-Playback in a single strip, colored after the artwork. It takes two rows on a narrow screen.
+Playback in a single strip, colored after the artwork. It takes two rows on a narrow screen, or three with the previous and next buttons (`track_buttons`).
 
 ```yaml
 type: custom:sonos-catalogue-bar
 link: /my-dashboard/player
+track_buttons: true
 ```
 
 Options of these two cards:
 
 | Option | Default | Purpose |
 | :--- | :--- | :--- |
-| `link` | None | View of the full player, opened by tapping the room or the track. |
+| `link` | None | View of the full player, opened by tapping the room or the track. It opens with the speaker selected on this card. |
 | `theme` | `sonos` | `classic`, `glassy` or `sonos`. |
 | `title` | Your sound system | Title of the System card. Leave it empty (`""`) to hide it. |
 | `track_buttons` | `false` | Bar card only: `true` also shows the previous and next buttons on a narrow card, on their own row. |
