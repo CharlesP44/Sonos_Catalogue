@@ -26,6 +26,7 @@ body:
         - label: Apple Music
         - label: Spotify
         - label: Deezer
+        - label: YouSee
         - label: Sonos Radio
         - label: TuneIn
         - label: Calm Radio

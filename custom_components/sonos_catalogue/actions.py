@@ -574,20 +574,48 @@ async def _ws_account(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any
     return {"recents": recent, "favoris": favorites}
 
 
+def _current(
+    hass: HomeAssistant, coordinator: SonosCatalogueCoordinator, speaker: str
+) -> tuple[Catalogue, str] | None:
+    """Service et identifiant du titre en cours, s'il vient d'un service affiche."""
+    state = hass.states.get(speaker)
+    parsed = player.parse_uri(str(state.attributes.get("media_content_id") or "")) if state else None
+    for source in coordinator.services.values():
+        if parsed and player.service_number(source.link) == parsed[1]:
+            return source, parsed[0]
+    return None
+
+
+async def _ws_art(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
+    """Pochette du titre en cours, quand celle de l'enceinte ne s'affiche pas."""
+    coordinator = _coordinator(hass)
+    _ip(hass, msg["enceinte"])
+    current = _current(hass, coordinator, msg["enceinte"])
+    if not current:
+        return {"image": ""}
+    source, track_id = current
+    playing = hass.states.get(msg["enceinte"]).attributes
+    words = " ".join(str(playing[k]) for k in ("media_title", "media_artist") if playing.get(k))
+    try:
+        image = await coordinator.async_cached(
+            (source.key, "pochette", track_id), PAGE_KEPT, partial(source.artwork, track_id, words[:200])
+        )
+    except SonosError as err:
+        LOGGER.debug("Artwork of the current track unavailable: %s", err)
+        image = ""
+    return {"image": image}
+
+
 async def _ws_playing(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
     """Ce que le menu du titre en cours peut proposer."""
     coordinator = _coordinator(hass)
     ip = _ip(hass, msg["enceinte"])
-    state = hass.states.get(msg["enceinte"])
-    parsed = player.parse_uri(str(state.attributes.get("media_content_id") or "")) if state else None
     found: dict[str, Any] = {"titre": None, "radio": None, "service": None}
-    source = parsed and next(
-        (c for c in coordinator.services.values() if player.service_number(c.link) == parsed[1]), None
-    )
-    if parsed and source:
+    if current := _current(hass, coordinator, msg["enceinte"]):
+        source, track_id = current
         try:
             details = await coordinator.async_cached(
-                (source.key, "en_cours", parsed[0]), PAGE_KEPT, partial(source.playing, parsed[0])
+                (source.key, "en_cours", track_id), PAGE_KEPT, partial(source.playing, track_id)
             )
             found = {**details, "service": source.key}
         except SonosError as err:
@@ -754,6 +782,7 @@ def async_register(hass: HomeAssistant) -> None:
         ("playlists_sonos", _ws_sonos_playlists, {}),
         ("compte", _ws_account, {}),
         ("en_cours", _ws_playing, {vol.Required("enceinte"): cv.entity_id}),
+        ("pochette", _ws_art, {vol.Required("enceinte"): cv.entity_id}),
         ("avance", _ws_seekable, {vol.Required("enceinte"): cv.entity_id}),
         ("fondu", _ws_crossfade, {vol.Required("enceinte"): cv.entity_id, vol.Required("actif"): bool}),
         (

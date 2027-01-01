@@ -10,7 +10,7 @@ from typing import Any, NamedTuple
 from urllib.parse import quote, unquote
 from xml.sax.saxutils import escape
 
-from .catalogue import AMAZON, APPLE, DEEZER, DEEZER_US, SPOTIFY, SPOTIFY_US
+from .catalogue import AMAZON, APPLE, DEEZER, DEEZER_US, SPOTIFY, SPOTIFY_US, YOUSEE
 from .const import LOGGER
 
 CHUNK = 16  # maximum accepte par Sonos en un seul ordre
@@ -23,6 +23,8 @@ CONTAINERS = {
     "playlist": ("1006206c", "object.container.playlistContainer"),
     "album": ("1004206c", "object.container.album.musicAlbum"),
 }
+# YouSee : ses playlists partent sans option (releve sur une enceinte ; l'album est deduit).
+PLAIN_CONTAINERS = {"playlist": "00060000", "album": "00040000"}
 CHECK_EVERY = 0.4  # secondes entre deux verifications du demarrage
 START_LIMIT = 8.0
 STATION_FLAGS = 8300
@@ -44,6 +46,7 @@ FORMATS = {
     APPLE: Format("x-sonos-http", ".mp4", 8232, "audio/aac"),
     SPOTIFY: Format("x-sonos-spotify", "", 8232, "audio/x-spotify"),
     DEEZER: Format("x-sonos-http", ".mp3", 8224, "audio/mpeg"),
+    YOUSEE: Format("x-sonos-http", ".mp4", 8232, "audio/mp4"),
 }
 DEEZER_FLAC = Format("x-sonos-http", ".flac", 8232, "audio/flac")
 SAME_FORMAT = {SPOTIFY_US: SPOTIFY, DEEZER_US: DEEZER}
@@ -57,7 +60,7 @@ def _format(track_id: str, link: dict[str, str]) -> Format:
 
 
 def _object_id(track_id: str) -> str:
-    return re.sub(r"%[0-9A-F]{2}", lambda m: m[0].lower(), quote(track_id, safe=""))
+    return re.sub(r"%[0-9A-F]{2}", lambda m: m[0].lower(), quote(track_id, safe="").replace("~", "%7E"))
 
 
 def service_number(link: dict[str, str]) -> int:
@@ -236,10 +239,11 @@ def add_container(
     if element["type"] not in CONTAINERS:
         return 0
     prefix, kind = CONTAINERS[element["type"]]
+    flags = CONTAINER_FLAGS
+    if link["key"] == YOUSEE:
+        prefix, flags = PLAIN_CONTAINERS[element["type"]], 0
     item = prefix + _object_id(element["id"])
-    uri = (
-        f"x-rincon-cpcontainer:{item}?sid={service_number(link)}&flags={CONTAINER_FLAGS}&sn={link['account']}"
-    )
+    uri = f"x-rincon-cpcontainer:{item}?sid={service_number(link)}&flags={flags}&sn={link['account']}"
     metadata = (
         '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/"'
         ' xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"'

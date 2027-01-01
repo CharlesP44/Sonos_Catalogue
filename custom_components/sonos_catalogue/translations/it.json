@@ -263,7 +263,8 @@
         "amazon_music": "Amazon Music",
         "apple_music": "Apple Music",
         "spotify": "Spotify",
-        "deezer": "Deezer"
+        "deezer": "Deezer",
+        "yousee": "YouSee"
       }
     }
   },
