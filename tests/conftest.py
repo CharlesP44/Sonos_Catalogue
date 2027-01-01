@@ -24,6 +24,7 @@ class FakeSession:
         self.services = [AMAZON, RADIO, "com.unknown.sonos"]
         self.account: dict[str, Any] = {}
         self.playing: dict[str, Any] = {}
+        self.others: list[dict[str, str]] = []  # autres comptes d'un service deja lie
         self.amazon_down = False
         self.site_down = False
         self.refused = False
@@ -49,9 +50,18 @@ class FakeSession:
         if path.endswith("/households"):
             return {"households": [{"id": "Sonos_test", "ownerLuid": "9"}]}
         if path.endswith("/registrations"):
-            return [
+            linked = [
                 {"integration-id": key, "service-id": number, "account-id": "1", "username": "u"}
                 for number, key in enumerate(self.services, 1000)
+            ]
+            return [
+                *(
+                    {**r, **o}
+                    for o in self.others
+                    for r in linked
+                    if r["integration-id"] == o["integration-id"]
+                ),
+                *linked,
             ]
         if "/services/16751367/accounts/9/" in path:
             return {"resources": self.account.get(path.split("/accounts/9/")[1].split("?")[0], [])}

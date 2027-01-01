@@ -31,7 +31,7 @@ from homeassistant.helpers.selector import (
 from homeassistant.util import dt as dt_util
 
 from . import get_store
-from .catalogue import SUPPORTED, NoService, linked_catalogues
+from .catalogue import SUPPORTED, NoService, linked_catalogues, service_key
 from .const import CONF_KEEP, CONF_OFFERED, CONF_SERVICES, DOMAIN, LOGGER
 from .coordinator import new_session
 from .report import FILE, URL
@@ -156,19 +156,20 @@ class SonosCatalogueOptionsFlow(OptionsFlowWithReload):
         """Liste des services lies et pris en charge."""
         if self.config_entry.state is not ConfigEntryState.LOADED:
             return self.async_abort(reason="not_loaded")
-        linked = self.config_entry.runtime_data.linked
+        # Un service se choisit avec tous ses comptes.
+        linked = list(dict.fromkeys(map(service_key, self.config_entry.runtime_data.linked)))
         errors: dict[str, str] = {}
         if user_input is not None:
             if user_input[CONF_SERVICES]:
-                return self.async_create_entry(data={**user_input, CONF_OFFERED: list(linked)})
+                return self.async_create_entry(data={**user_input, CONF_OFFERED: linked})
             errors["base"] = "choose_one"
-        current = self.config_entry.runtime_data.services
+        current = list(dict.fromkeys(map(service_key, self.config_entry.runtime_data.services)))
         choices = [SelectOptionDict(value=key, label=SUPPORTED[key]) for key in linked]
         return self.async_show_form(
             step_id="services",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_SERVICES, default=list(current)): SelectSelector(
+                    vol.Required(CONF_SERVICES, default=current): SelectSelector(
                         SelectSelectorConfig(options=choices, multiple=True, mode=SelectSelectorMode.LIST)
                     )
                 }

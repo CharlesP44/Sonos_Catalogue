@@ -102,12 +102,12 @@ def _coordinator(hass: HomeAssistant) -> SonosCatalogueCoordinator:
 
 
 def _catalogue(coordinator: SonosCatalogueCoordinator, key: str | None = None) -> Catalogue:
-    services = coordinator.services
     if key is None:
-        return next(iter(services.values()))
-    if key not in services:
+        return next(iter(coordinator.services.values()))
+    found = coordinator.find(key)
+    if found is None:
         raise problem("service_not_enabled")
-    return services[key]
+    return found
 
 
 @callback
@@ -455,13 +455,15 @@ async def _find_playlist(
     """Chercher une playlist par son nom : les siennes d'abord, puis celles des services."""
     services = {
         key: catalogue
-        for key, catalogue in coordinator.services.items()
-        if key not in STATIONS_ONLY and (service is None or key in PLAYLIST_SERVICES[service])
+        # Le compte habituel d'abord : a nom egal, c'est sa playlist qui est lancee.
+        for key, catalogue in sorted(coordinator.services.items(), key=lambda item: not item[1].default)
+        if catalogue.key not in STATIONS_ONLY
+        and (service is None or catalogue.key in PLAYLIST_SERVICES[service])
     }
     if not services:
         raise problem("service_not_enabled", ServiceValidationError)
     # Deja en memoire : une automatisation Amazon Music demarre sans attendre.
-    if AMAZON in services:
+    if any(catalogue.key == AMAZON for catalogue in services.values()):
         known = [{"id": p["id"], "titre": p["nom"]} for p in coordinator.data or []]
         if match := _named(known, wanted):
             return AMAZON, match
@@ -529,13 +531,21 @@ async def _ws_home(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
         "restreint": len(allowed) < len(_speakers(hass)),
         "services": [
             {
-                "id": key,
+                "id": catalogue.key,
                 "nom": catalogue.name,
-                "logo": coordinator.logos.get(key, ""),
+                "logo": coordinator.logos.get(catalogue.key, ""),
                 "numero": player.service_number(catalogue.link),
-                "rangees": [{"titre": "Your playlists", "items": own}] if key == AMAZON and own else [],
+                "rangees": [{"titre": "Your playlists", "items": own}]
+                if catalogue.key == AMAZON and own
+                else [],
+                "comptes": [
+                    {"id": c.id, "nom": c.nickname, "defaut": c.default}
+                    for c in coordinator.services.values()
+                    if c.key == catalogue.key and c.id != c.key
+                ],
             }
-            for key, catalogue in coordinator.services.items()
+            for catalogue in coordinator.services.values()
+            if catalogue.default
         ],
     }
 
@@ -579,11 +589,16 @@ def _current(
 ) -> tuple[Catalogue, str] | None:
     """Service et identifiant du titre en cours, s'il vient d'un service affiche."""
     state = hass.states.get(speaker)
-    parsed = player.parse_uri(str(state.attributes.get("media_content_id") or "")) if state else None
-    for source in coordinator.services.values():
-        if parsed and player.service_number(source.link) == parsed[1]:
-            return source, parsed[0]
-    return None
+    uri = str(state.attributes.get("media_content_id") or "") if state else ""
+    parsed = player.parse_uri(uri)
+    if not parsed:
+        return None
+    same = [c for c in coordinator.services.values() if player.service_number(c.link) == parsed[1]]
+    account = player.uri_account(uri)
+    source = next((c for c in same if c.account == account), None) or next(
+        (c for c in same if c.default), None
+    )
+    return (source, parsed[0]) if source else None
 
 
 async def _ws_art(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
@@ -598,7 +613,7 @@ async def _ws_art(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
     words = " ".join(str(playing[k]) for k in ("media_title", "media_artist") if playing.get(k))
     try:
         image = await coordinator.async_cached(
-            (source.key, "pochette", track_id), PAGE_KEPT, partial(source.artwork, track_id, words[:200])
+            (source.id, "pochette", track_id), PAGE_KEPT, partial(source.artwork, track_id, words[:200])
         )
     except SonosError as err:
         LOGGER.debug("Artwork of the current track unavailable: %s", err)
@@ -615,9 +630,9 @@ async def _ws_playing(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any
         source, track_id = current
         try:
             details = await coordinator.async_cached(
-                (source.key, "en_cours", track_id), PAGE_KEPT, partial(source.playing, track_id)
+                (source.id, "en_cours", track_id), PAGE_KEPT, partial(source.playing, track_id)
             )
-            found = {**details, "service": source.key}
+            found = {**details, "service": source.id}
         except SonosError as err:
             LOGGER.debug("Details of the current track unavailable: %s", err)
     try:
@@ -642,7 +657,7 @@ async def _ws_seekable(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, An
 async def _ws_discover(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
     coordinator = _coordinator(hass)
     catalogue = _catalogue(coordinator, msg.get("service"))
-    rows = await coordinator.async_cached((catalogue.key, "accueil"), HOME_KEPT, catalogue.home)
+    rows = await coordinator.async_cached((catalogue.id, "accueil"), HOME_KEPT, catalogue.home)
     _prepare(hass, coordinator, catalogue)
     return {"rangees": rows}
 
@@ -650,7 +665,7 @@ async def _ws_discover(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, An
 async def _ws_search(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
     coordinator = _coordinator(hass)
     catalogue = _catalogue(coordinator, msg.get("service"))
-    key = (catalogue.key, "recherche", msg["texte"].casefold())
+    key = (catalogue.id, "recherche", msg["texte"].casefold())
     return {
         "rangees": await coordinator.async_cached(key, PAGE_KEPT, partial(catalogue.search, msg["texte"]))
     }
@@ -659,7 +674,7 @@ async def _ws_search(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]
 async def _ws_browse(hass: HomeAssistant, msg: dict[str, Any]) -> dict[str, Any]:
     coordinator = _coordinator(hass)
     catalogue = _catalogue(coordinator, msg.get("service"))
-    key = (catalogue.key, msg["genre"], msg["objet"])
+    key = (catalogue.id, msg["genre"], msg["objet"])
     return await coordinator.async_cached(
         key, PAGE_KEPT, partial(catalogue.browse, msg["genre"], msg["objet"])
     )
@@ -879,7 +894,7 @@ def async_register(hass: HomeAssistant) -> None:
         found: list[tuple[str, dict[str, Any]]] = []
         failure: SonosError | None = None
         # Un nom exact l'emporte ; sinon le premier resultat, Sonos Radio d'abord.
-        for key in [k for k in STATIONS_ONLY if k in coordinator.services] or [RADIO]:
+        for key in [k for k in STATIONS_ONLY if coordinator.find(k)] or [RADIO]:
             catalogue = _catalogue(coordinator, key)
             try:
                 rows = await coordinator.async_call(partial(catalogue.search, wanted))

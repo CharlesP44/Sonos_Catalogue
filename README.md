@@ -74,6 +74,8 @@ It then grew beyond that first need: the main music services are now supported (
 
 Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. In Apple Music, Sonos only searches artists and tracks: open an artist to see the albums. TuneIn shows live radio stations only, not podcasts or genre folders. Calm Radio stations are arranged by category; the search looks at the names of the stations and categories. Stations with a small padlock on their artwork are reserved for Calm Radio Premium members: without a subscription, they do not start.
 
+When the same service is linked several times in the Sonos app, for example one Apple Music account per person, its page lets you choose the account. Changing it does not touch the music that is playing. **Use by default** keeps the displayed account for your Home Assistant user.
+
 Is your music service missing? **[Read how to request it](https://github.com/CharlesP44/Sonos_Catalogue/blob/main/docs/NEW_SERVICE.md)**: no technical knowledge is needed.
 
 ---
@@ -176,7 +178,7 @@ speakers:
     name: Emma's room
 ```
 
-Put each player in its own view, then choose who sees it in the **Visibility** tab of the view settings. Pinned items, presets, saved groups and the start page belong to each Home Assistant user. The music services and the recently played list are shared, as they come from the same Sonos account.
+Put each player in its own view, then choose who sees it in the **Visibility** tab of the view settings. Pinned items, presets, saved groups, the start page and the default account of each service belong to each Home Assistant user. The music services and the recently played list are shared, as they come from the same Sonos account.
 
 This only changes what is shown: it is not a parental control.
 

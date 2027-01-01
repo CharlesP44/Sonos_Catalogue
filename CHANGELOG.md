@@ -6,6 +6,7 @@
 
 - **Calm Radio** is now supported: browse its categories, find a station by name and play it.
 - **YouSee** is now supported: browse, search and play tracks, albums and playlists.
+- **Several accounts**: when the same music service is linked several times in the Sonos app, its page now lets you choose the account. Each Home Assistant user can set a default account.
 - **Folders**: the cards can now open the folders of a music service, for services whose home page is a list of categories.
 - **Start page**: each Home Assistant user can choose the page on which the player opens, home or a music service. The `start_page` option sets it for the dashboard, and a link can open a given service.
 - **Home page**: the `home_sections` option chooses the sections and their order. Without any preset, the Presets section now takes a single line.

@@ -100,7 +100,7 @@ async def async_report(hass: HomeAssistant, entry: SonosCatalogueEntry) -> dict[
             "connected": coordinator.last_update_success,
             "session_end": coordinator.session.ends_at,
             "history": coordinator.stats,
-            "active_services": list(coordinator.services),
+            "active_services": [catalogue.key for catalogue in coordinator.services.values()],
             "answers": await _answers(coordinator, secrets),
         }
     return _censor(result, _forms(secrets))

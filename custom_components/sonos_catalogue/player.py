@@ -74,6 +74,12 @@ def parse_uri(uri: str) -> tuple[str, int] | None:
     return (unquote(found[1]), int(found[2])) if found else None
 
 
+def uri_account(uri: str) -> str:
+    """Numero du compte qui joue ce titre."""
+    found = re.search(r"[?&]sn=(\d+)", uri)
+    return found[1] if found else ""
+
+
 def _is_stream(station_id: str) -> bool:
     """Radio en direct (TuneIn, Calm Radio), et non un programme de titres."""
     return re.fullmatch(r"s\d+|stream:\d+", station_id) is not None

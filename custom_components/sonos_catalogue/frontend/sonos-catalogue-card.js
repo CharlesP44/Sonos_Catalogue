@@ -1,4 +1,4 @@
-import { expliquer, logo, nombre, parler, reglages, tr, enceintesPermises, sansEnceinte } from "./sonos-catalogue-i18n.js";
+import { compteDe, expliquer, logo, nombre, parler, reglages, tr, enceintesPermises, sansEnceinte, separerComptes } from "./sonos-catalogue-i18n.js";
 /* Sonos Catalogue : tes services Sonos dans Home Assistant */
 const CLE = "sonos-catalogue-enceintes";
 const CLE_SERVICE = "sonos-catalogue-service";
@@ -141,7 +141,7 @@ class SonosCatalogueCard extends HTMLElement {
   async _charger() {
     this._message(tr("Loading your catalogue…"));
     try {
-      this._accueil = await this._ws("accueil");
+      this._accueil = separerComptes(await this._ws("accueil"));
     } catch (e) {
       this._message(expliquer(this._hass, e) || tr("Catalogue unavailable"), () => this._charger());
       return;
@@ -150,21 +150,20 @@ class SonosCatalogueCard extends HTMLElement {
     if (!this._enceintes.length) return this._message(sansEnceinte(this._accueil), () => this._charger());
     this._choix = this._choixInitial();
     this._dessinerPieces();
-    const services = this._accueil.services;
     let garde;
     try { garde = localStorage.getItem(CLE_SERVICE); } catch (_) { /* stockage indisponible */ }
-    this._choisirService(services.find((x) => x.id === garde) || services[0]);
+    this._choisirService(compteDe(this._accueil, garde) || this._accueil.services[0]);
   }
 
   /* --- services --- */
   _choisirService(service) {
     this._service = service;
     try { localStorage.setItem(CLE_SERVICE, service.id); } catch (_) { /* idem */ }
-    const { services } = this._accueil;
+    const services = this._accueil.tous; // un onglet par compte
     this._onglets.replaceChildren(...(services.length > 1 ? services : []).map((x) => el("button", {
       class: "onglet", role: "tab", "aria-selected": String(x === service), onclick: () => x !== this._service && this._choisirService(x),
-    }, logo(x, ""), x.nom)));
-    this._champ.placeholder = { "radio.sonos.sali": tr("Search for a station"), "com.tunein.sonos": tr("Search for a station"), "com.calmradio.api.sonos": tr("Search for a station"), "com.apple.sonos-music": tr("Track or artist") }[service.id] || tr("Track, album, artist, playlist");
+    }, logo(x, ""), x.compte ? `${x.nom} · ${x.compte}` : x.nom)));
+    this._champ.placeholder = { "radio.sonos.sali": tr("Search for a station"), "com.tunein.sonos": tr("Search for a station"), "com.calmradio.api.sonos": tr("Search for a station"), "com.apple.sonos-music": tr("Track or artist") }[service.cle] || tr("Track, album, artist, playlist");
     this._champ.value = "";
     this._effacer.toggleAttribute("hidden", true);
     clearTimeout(this._minuteur);

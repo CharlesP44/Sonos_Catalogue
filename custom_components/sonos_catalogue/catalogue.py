@@ -79,23 +79,47 @@ class NoService(SonosError):
     """Aucun service pris en charge n'est lie au systeme Sonos."""
 
 
+def service_key(service: str) -> str:
+    """Le service, sans le compte : "com.apple.sonos-music@4" devient "com.apple.sonos-music"."""
+    return service.partition("@")[0]
+
+
 async def linked_catalogues(session: SonosSession) -> dict[str, Catalogue]:
-    """Un catalogue par service pris en charge et lie dans l'appli Sonos."""
+    """Un catalogue par compte lie dans l'appli Sonos, pour les services pris en charge.
+
+    Le nom du service suffit quand il n'a qu'un compte ; sinon le numero du compte s'y ajoute.
+    """
     households = (await session.get("/api/control/households")).get("households") or []
     for household in households:
         linked = await session.get(
             f"/api/content/v1/households/{quote(household['id'], safe='')}/integrations/registrations"
         )
-        found = {
-            item["integration-id"]: Catalogue(
-                session, household["id"], item, str(household.get("ownerLuid") or "")
-            )
-            for item in (linked if isinstance(linked, list) else [])
-            if item.get("integration-id") in SUPPORTED
-        }
+        found: dict[str, dict[str, Catalogue]] = {}
+        for item in linked if isinstance(linked, list) else []:
+            if item.get("integration-id") in SUPPORTED:
+                catalogue = Catalogue(session, household["id"], item, str(household.get("ownerLuid") or ""))
+                found.setdefault(catalogue.key, {})[catalogue.account] = catalogue
         if found:
-            return {key: found[key] for key in SUPPORTED if key in found}
+            return {
+                c.id: c for key in SUPPORTED if key in found for c in _accounts(list(found[key].values()))
+            }
     raise NoService("no supported service is linked to Sonos")
+
+
+def _accounts(catalogues: list[Catalogue]) -> list[Catalogue]:
+    """Les comptes d'un service, toujours dans le meme ordre, chacun avec sa propre adresse."""
+    if len(catalogues) < 2:
+        return catalogues
+    # Le nom du service seul designe le dernier, comme avant la 1.5.0 : ce qui est deja enregistre ne change pas.
+    for catalogue in catalogues:
+        catalogue.default = catalogue is catalogues[-1]
+        catalogue.id = f"{catalogue.key}@{catalogue.account}"
+    names = [c.nickname.casefold() for c in catalogues]
+    for catalogue in catalogues:
+        # Un surnom en double, ou qui montre une adresse e-mail, est remplace par un numero dans les cartes.
+        if names.count(catalogue.nickname.casefold()) > 1 or "@" in catalogue.nickname:
+            catalogue.nickname = ""
+    return sorted(catalogues, key=lambda c: (len(c.account), c.account))
 
 
 async def account_items(catalogues: dict[str, Catalogue], name: str, count: int) -> list[dict[str, Any]]:
@@ -105,9 +129,9 @@ async def account_items(catalogues: dict[str, Catalogue], name: str, count: int)
     for item in await next(iter(catalogues.values())).account_list(name, count):
         source = next((c for c in catalogues.values() if c.owns(item)), None)
         found = source.clean([item]) if source else []
-        if source and found and (source.key, found[0]["id"]) not in seen:
-            seen.add((source.key, found[0]["id"]))
-            result.append({**found[0], **source.known(found[0]), "service": source.key})
+        if source and found and (source.id, found[0]["id"]) not in seen:
+            seen.add((source.id, found[0]["id"]))
+            result.append({**found[0], **source.known(found[0]), "service": source.id})
     return result
 
 
@@ -120,11 +144,14 @@ class Catalogue:
         self.session = session
         self.owner = owner
         self.key: str = registration["integration-id"]
+        self.id = self.key  # avec le numero du compte, quand le service en a plusieurs
+        self.default = True  # celui que designe le nom du service seul
+        self.nickname = str(registration.get("nickname") or "").strip()
         self.name = SUPPORTED[self.key]
         self.first_page, self.page = PAGES.get(self.key, DEFAULT_PAGES)
         self._household = household
         self._service = str(registration["service-id"])
-        self._account = str(registration["account-id"])
+        self.account = str(registration["account-id"])
         self._username = str(registration.get("username") or "")
         self._content: tuple[float, list[dict[str, Any]]] | None = None
         self._content_lock = asyncio.Lock()
@@ -136,7 +163,7 @@ class Catalogue:
         return {
             "key": self.key,
             "service": self._service,
-            "account": self._account,
+            "account": self.account,
             "username": self._username,
         }
 
@@ -158,7 +185,7 @@ class Catalogue:
     def owns(self, item: dict[str, Any]) -> bool:
         """Cet element vient-il de ce compte ?"""
         found = item.get("id") or {}
-        return str(found.get("serviceId")) == self._service and str(found.get("accountId")) == self._account
+        return str(found.get("serviceId")) == self._service and str(found.get("accountId")) == self.account
 
     async def playing(self, track_id: str) -> dict[str, Any]:
         """Artiste, album et radio du titre en cours."""
@@ -190,7 +217,7 @@ class Catalogue:
     def _v2(self) -> str:
         return (
             f"/api/content/v2/households/{quote(self._household, safe='')}"
-            f"/services/{self._service}/accounts/{self._account}"
+            f"/services/{self._service}/accounts/{self.account}"
         )
 
     async def playlists(self) -> list[dict[str, Any]]:
@@ -247,10 +274,16 @@ class Catalogue:
             row["items"] = [i for i in row["items"] if i["type"] in ("playlist", "album", "station")]
         rows = [row for row in rows if row["items"]]
         if mine := self.clean(own):
-            if self.key == AMAZON:  # ses playlists sont deja dans la premiere rangee
+            if self.key == AMAZON:  # apres ses playlists, ajoutees a part
                 rows.insert(2, {"titre": "Your albums", "items": mine})
             else:
                 rows.insert(0, {"titre": "Your playlists", "items": mine})
+        if not self.default and (lists := await self.playlists()):
+            # Celles du compte Amazon habituel sont deja en memoire, et donnees avec l'accueil.
+            items = [
+                {"type": "playlist", "id": p["id"], "titre": p["nom"], "image": p["image"]} for p in lists
+            ]
+            rows.insert(0, {"titre": "Your playlists", "items": items})
         return rows
 
     async def _folders_home(self) -> list[dict[str, Any]]:
@@ -381,7 +414,7 @@ class Catalogue:
             return await self._search_folders(query)
         result = await self.session.get(
             f"/api/content/v1/households/{quote(self._household, safe='')}"
-            f"/services/{self._service}/accounts/{self._account}"
+            f"/services/{self._service}/accounts/{self.account}"
             f"/search?query={quote(query, safe='')}&count=20"
         )
         names = (

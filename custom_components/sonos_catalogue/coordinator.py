@@ -17,7 +17,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .catalogue import AMAZON, APPLE, RADIO, Catalogue, linked_catalogues
+from .catalogue import AMAZON, APPLE, RADIO, Catalogue, linked_catalogues, service_key
 from .const import (
     CACHE_SIZE,
     CONF_OFFERED,
@@ -101,7 +101,7 @@ class SonosCatalogueCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
 
     async def _amazon_playlists(self) -> list[dict[str, Any]]:
         """Playlists Amazon Music. Une panne d'Amazon ne doit pas bloquer les autres services."""
-        amazon = self.services.get(AMAZON)
+        amazon = self.find(AMAZON)
         if amazon is None:
             return []
         try:
@@ -118,8 +118,20 @@ class SonosCatalogueCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         chosen = options.get(CONF_SERVICES)
         # Avant la 1.2.0, seuls ces trois services etaient proposes.
         offered = options.get(CONF_OFFERED, (AMAZON, APPLE, RADIO))
-        active = {k: c for k, c in self.linked.items() if chosen is None or k in chosen or k not in offered}
+        active = {
+            k: c
+            for k, c in self.linked.items()
+            if chosen is None or service_key(k) in chosen or service_key(k) not in offered
+        }
         return active or self.linked
+
+    def find(self, service: str) -> Catalogue | None:
+        """Un compte par son adresse. Le nom du service seul, ou un compte retire, donne le compte habituel."""
+        services = self.services
+        if service in services:
+            return services[service]
+        same = [c for c in services.values() if c.key == service_key(service)]
+        return next((c for c in same if c.default), None)
 
     async def async_call[T](self, action: Callable[[], Awaitable[T]]) -> T:
         """Interroger le catalogue, en rouvrant la session si besoin."""

@@ -1,6 +1,12 @@
 /* Sonos Catalogue: texts of the cards. The English text is the key; add a language by adding a dictionary. */
 const TEXTS = {
   "fr": {
+    "The account you had chosen is no longer available. {x} is used instead.": "Le compte que vous aviez choisi n'est plus disponible. {x} est utilisé à la place.",
+    "The account you had chosen is no longer available. The remaining one is used instead.": "Le compte que vous aviez choisi n'est plus disponible. Celui qui reste est utilisé à la place.",
+    "Account": "Compte",
+    "Account {n}": "Compte {n}",
+    "Use by default": "Utiliser par défaut",
+    "{x} is now your {y} account": "{x} est maintenant votre compte {y}",
     "All": "Tout",
     "Show": "Afficher",
     "Go to": "Aller à",
@@ -269,6 +275,12 @@ const TEXTS = {
     "Track": "Titre"
   },
   "es": {
+    "The account you had chosen is no longer available. {x} is used instead.": "La cuenta que había elegido ya no está disponible. Se usa {x} en su lugar.",
+    "The account you had chosen is no longer available. The remaining one is used instead.": "La cuenta que había elegido ya no está disponible. Se usa la que queda.",
+    "Account": "Cuenta",
+    "Account {n}": "Cuenta {n}",
+    "Use by default": "Usar por defecto",
+    "{x} is now your {y} account": "{x} es ahora su cuenta de {y}",
     "All": "Todo",
     "Show": "Mostrar",
     "Go to": "Ir a",
@@ -537,6 +549,12 @@ const TEXTS = {
     "Track": "Canción"
   },
   "it": {
+    "The account you had chosen is no longer available. {x} is used instead.": "L'account scelto non è più disponibile. Al suo posto viene usato {x}.",
+    "The account you had chosen is no longer available. The remaining one is used instead.": "L'account scelto non è più disponibile. Viene usato quello rimasto.",
+    "Account": "Account",
+    "Account {n}": "Account {n}",
+    "Use by default": "Usa come predefinito",
+    "{x} is now your {y} account": "{x} è ora il tuo account {y}",
     "All": "Tutto",
     "Show": "Mostra",
     "Go to": "Vai a",
@@ -833,6 +851,21 @@ export const logo = (service, icone) => {
   img.src = service.logo;
   return img;
 };
+
+/* Un service peut avoir plusieurs comptes. « tous » les contient tous ; « services » garde un compte par service,
+   celui que l'utilisateur a choisi, sinon le compte habituel. */
+export function separerComptes(accueil, choix = {}) {
+  accueil.tous = accueil.services.flatMap((s) => (s.comptes?.length
+    ? s.comptes.map((c, k) => ({ ...s, id: c.id, cle: s.id, compte: c.nom || tr("Account {n}", { n: k + 1 }), defaut: c.defaut, rangees: c.defaut ? s.rangees : [] }))
+    : [{ ...s, cle: s.id, defaut: true }]));
+  accueil.services = accueil.services.map((s) => {
+    const memes = accueil.tous.filter((x) => x.cle === s.id);
+    return memes.find((x) => x.id === choix[s.id]) || memes.find((x) => x.defaut) || memes[0];
+  });
+  return accueil;
+}
+/* Le compte d'un element garde. Le nom du service seul, ou un compte retire, donne le compte habituel. */
+export const compteDe = (accueil, id) => accueil?.tous.find((x) => x.id === id) || accueil?.tous.find((x) => x.defaut && x.cle === String(id).split("@")[0]);
 
 /* Card options are in English; the French names used before version 1.1 still work. */
 const ANCIENS = { speakers: "enceintes", title: "titre", groups: "groupes", animated_background: "fond_anime", link: "lien", height: "hauteur", start: "depart", name: "nom", choose_music: "choix_musique", home_sections: "rangees", start_page: "page", track_buttons: "boutons_titres" };
