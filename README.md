@@ -12,7 +12,7 @@ Browse your playlists, search for a track or a station and play it on your speak
 
 I use Sonos speakers at home, and I could not add Amazon Music to Music Assistant. So I decided to build my own solution, at first only for personal use.
 
-It then grew beyond that first need: the main music services are now supported (**Amazon Music, Apple Music, Spotify, Deezer, YouSee, TuneIn, Calm Radio, iHeartRadio and Rova**, along with Sonos Radio), and I am sharing it with everyone who has Sonos speakers and Home Assistant.
+It then grew beyond that first need: the main music services are now supported (**Amazon Music, Apple Music, Spotify, Deezer, YouSee, Plex, TuneIn, Calm Radio, iHeartRadio and Rova**, along with Sonos Radio), and I am sharing it with everyone who has Sonos speakers and Home Assistant.
 
 ## ✨ What you can do
 
@@ -68,13 +68,14 @@ It then grew beyond that first need: the main music services are now supported (
 | **Spotify** | ✅ | ✅ | ✅ |
 | **Deezer** | ✅ | ✅ | ✅ |
 | **YouSee** | ✅ | ✅ | ✅ |
+| **Plex** | ✅ | ✅ | ✅ |
 | **Sonos Radio** | – | ✅ | ✅ |
 | **TuneIn** | – | ✅ | ✅ |
 | **Calm Radio** | – | ✅ | ✅ |
 | **iHeartRadio** | – | ✅ | ✅ |
 | **Rova** | – | ✅ | ✅ |
 
-Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. In Apple Music, Sonos only searches artists and tracks: open an artist to see the albums. TuneIn shows live radio stations only, not podcasts or genre folders. Calm Radio stations are arranged by category; the search looks at the names of the stations and categories. Stations with a small padlock on their artwork are reserved for Calm Radio Premium members: without a subscription, they do not start. iHeartRadio and Rova show radio stations only, not podcasts.
+Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. In Apple Music, Sonos only searches artists and tracks: open an artist to see the albums. TuneIn shows live radio stations only, not podcasts or genre folders. Calm Radio stations are arranged by category; the search looks at the names of the stations and categories. Stations with a small padlock on their artwork are reserved for Calm Radio Premium members: without a subscription, they do not start. iHeartRadio and Rova show radio stations only, not podcasts. Plex shows the music of your own server, which must be reachable by Sonos; its radio stations are not available.
 
 When the same service is linked several times in the Sonos app, for example one Apple Music account per person, its page lets you choose the account. Changing it does not touch the music that is playing. **Use by default** keeps the displayed account for your Home Assistant user.
 
@@ -288,7 +289,7 @@ data:
   ramp: 300
 ```
 
-`play_playlist` works with Amazon Music, Apple Music, Spotify, Deezer and YouSee. It looks in your own playlists first, then for a public playlist with exactly the same name. If two services have a playlist with that name, choose one with `service`: `amazon_music`, `apple_music`, `spotify` or `deezer`.
+`play_playlist` works with Amazon Music, Apple Music, Spotify, Deezer, YouSee and Plex. It looks in your own playlists first, then for a public playlist with exactly the same name. If two services have a playlist with that name, choose one with `service`: `amazon_music`, `apple_music`, `spotify`, `deezer`, `yousee` or `plex`.
 
 Some shared Amazon Music playlists reach Sonos without any track, although they play in the Amazon Music app. When you start one, from an action or from the cards, the integration plays a public copy with exactly the same name. Its tracks can differ a little.
 
@@ -369,4 +370,4 @@ Thank you! 🙏
 
 This project is released under the MIT license. See the [LICENSE](LICENSE) file for details.
 
-**Disclaimer:** this integration is not affiliated with, maintained by or sponsored by Sonos, Amazon, Apple, Spotify, Deezer, YouSee, TuneIn, Calm Radio, iHeartRadio or Rova. All names and trademarks belong to their respective owners.
+**Disclaimer:** this integration is not affiliated with, maintained by or sponsored by Sonos, Amazon, Apple, Spotify, Deezer, YouSee, Plex, TuneIn, Calm Radio, iHeartRadio or Rova. All names and trademarks belong to their respective owners.

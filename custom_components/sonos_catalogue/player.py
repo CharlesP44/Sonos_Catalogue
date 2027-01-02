@@ -10,7 +10,7 @@ from typing import Any, NamedTuple
 from urllib.parse import quote, unquote
 from xml.sax.saxutils import escape
 
-from .catalogue import AMAZON, APPLE, DEEZER, DEEZER_US, SPOTIFY, SPOTIFY_US, YOUSEE
+from .catalogue import AMAZON, APPLE, DEEZER, DEEZER_US, PLEX, SPOTIFY, SPOTIFY_US, YOUSEE
 from .const import LOGGER
 
 CHUNK = 16  # maximum accepte par Sonos en un seul ordre
@@ -25,6 +25,8 @@ CONTAINERS = {
 }
 # YouSee : ses playlists partent sans option (releve sur une enceinte ; l'album est deduit).
 PLAIN_CONTAINERS = {"playlist": "00060000", "album": "00040000"}
+# Plex : l'enceinte trouve elle-meme le format du titre (MP3, FLAC...), que le catalogue ne donne pas toujours.
+PLEX_TRACK = ("10036020", "object.item.audioItem.musicTrack")
 CHECK_EVERY = 0.4  # secondes entre deux verifications du demarrage
 START_LIMIT = 8.0
 STATION_FLAGS = 8300
@@ -70,7 +72,9 @@ def service_number(link: dict[str, str]) -> int:
 
 def parse_uri(uri: str) -> tuple[str, int] | None:
     """Titre joue par l'enceinte : (identifiant dans le catalogue, numero court du service)."""
-    found = re.match(r"x-sonos[\w-]*:([^?]+?)(?:\.(?:mp4|mp3|flac|mpd|m4a))?\?(?:.*&)?sid=(\d+)", uri)
+    found = re.match(
+        r"x-sonos[\w-]*:([^?]+?)(?:\.(?:mp4|mp3|flac|mpd|m4a|ogg|wav|aac|wma|aiff?))?\?(?:.*&)?sid=(\d+)", uri
+    )
     return (unquote(found[1]), int(found[2])) if found else None
 
 
@@ -248,12 +252,15 @@ def play_queue(leader: Any, start: int, shuffle: bool) -> None:
 def add_container(
     leader: Any, element: dict[str, Any], link: dict[str, str], position: int, as_next: bool = False
 ) -> int:
-    """Ajouter une playlist ou un album entier. Renvoie 0 si l'enceinte n'en veut pas."""
+    """Ajouter une playlist ou un album entier, ou un titre Plex. Renvoie 0 si l'enceinte n'en veut pas."""
     from soco.exceptions import SoCoUPnPException  # noqa: PLC0415
 
-    if element["type"] not in CONTAINERS:
+    if element["type"] == "titre" and link["key"] == PLEX:
+        prefix, kind = PLEX_TRACK
+    elif element["type"] in CONTAINERS:
+        prefix, kind = CONTAINERS[element["type"]]
+    else:
         return 0
-    prefix, kind = CONTAINERS[element["type"]]
     flags = CONTAINER_FLAGS
     if link["key"] == YOUSEE:
         prefix, flags = PLAIN_CONTAINERS[element["type"]], 0
@@ -298,6 +305,8 @@ def find_track(leader: Any, track_id: str) -> int | None:
     name = re.escape(_object_id(track_id))
     if deezer := re.fullmatch(r"tr(?:-flac)?:(\d+)", track_id):  # la qualite peut differer
         name = rf"tr(?:-\w+)?%3a{deezer[1]}"
+    elif plex := re.fullmatch(r"(\w+):\d*:(\d+):track", track_id):  # le numero de bibliotheque peut manquer
+        name = rf"{plex[1]}%3a\d*%3a{plex[2]}%3atrack"
     wanted = re.compile(rf":{name}(?=[.?]|$)", re.IGNORECASE)
     start = 0
     while True:
@@ -401,6 +410,13 @@ def _enqueue(
 ) -> None:
     from soco.exceptions import SoCoUPnPException  # noqa: PLC0415
 
+    if link["key"] == PLEX:
+        before = position
+        for track in tracks:
+            position += add_container(coordinator, {**track, "type": "titre"}, link, position, as_next)
+        if position == before:
+            raise ValueError("no track accepted by the speaker")
+        return
     uris = [track_uri(t["id"], link) for t in tracks]
     metadata = [track_metadata(t, link) for t in tracks]
     try:

@@ -84,7 +84,7 @@ const REGLAGES = ["bass", "treble", "balance", "loudness", "night_mode", "night_
 const TV = ["night_mode", "night_sound", "speech_enhancement", "dialog_level", "audio_delay"];
 const PROG = "sonos_lecteur_";
 const PROGRAMMABLES = ["playlist", "album", "station", "playlist_sonos"];
-const NOMS = { "com.amazonmusic.sonos": "Amazon Music", [APPLE]: "Apple Music", [RADIO]: "Sonos Radio", [TUNEIN]: "TuneIn", [CALM]: "Calm Radio", [IHEART]: "iHeartRadio", [ROVA]: "Rova", "dk.yousee.sonos": "YouSee", "com.spotify.sonos.eu": "Spotify", "com.spotify.sonos.us": "Spotify", "com.deezer.sonos": "Deezer", "com.deezer.sonos.us": "Deezer" };
+const NOMS = { "com.amazonmusic.sonos": "Amazon Music", [APPLE]: "Apple Music", [RADIO]: "Sonos Radio", [TUNEIN]: "TuneIn", [CALM]: "Calm Radio", [IHEART]: "iHeartRadio", [ROVA]: "Rova", "dk.yousee.sonos": "YouSee", "tv.plex.sonos": "Plex", "com.spotify.sonos.eu": "Spotify", "com.spotify.sonos.us": "Spotify", "com.deezer.sonos": "Deezer", "com.deezer.sonos.us": "Deezer" };
 const SEMAINE = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 /* [code, initiale, nom], dans la langue de l'utilisateur ; le 1er janvier 2024 est un lundi. */
 const jours = () => SEMAINE.map((code, i) => [code, ...["narrow", "long"].map((weekday) => new Intl.DateTimeFormat(langue(), { weekday }).format(new Date(2024, 0, i + 1)))]);

@@ -8,6 +8,7 @@
 - **YouSee** is now supported: browse, search and play tracks, albums and playlists.
 - **iHeartRadio** is now supported: browse and search its live and artist stations, and play them.
 - **Rova** is now supported: browse its live radio stations, find one by name and play it.
+- **Plex** is now supported: browse your music library, search it, and play tracks, albums and playlists.
 - **Several accounts**: when the same music service is linked several times in the Sonos app, its page now lets you choose the account. Each Home Assistant user can set a default account.
 - **Folders**: the cards can now open the folders of a music service, for services whose home page is a list of categories.
 - **Start page**: each Home Assistant user can choose the page on which the player opens, home or a music service. The `start_page` option sets it for the dashboard, and a link can open a given service.

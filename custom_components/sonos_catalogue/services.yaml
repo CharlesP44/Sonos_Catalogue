@@ -58,7 +58,7 @@ play_playlist:
       selector:
         select:
           translation_key: music_service
-          options: [amazon_music, apple_music, spotify, deezer, yousee]
+          options: [amazon_music, apple_music, spotify, deezer, yousee, plex]
     shuffle:
       default: false
       selector:

@@ -30,6 +30,7 @@ CALM = "com.calmradio.api.sonos"
 YOUSEE = "dk.yousee.sonos"
 IHEART = "com.iheart.sonos"
 ROVA = "io.radioapi.sonos"
+PLEX = "tv.plex.sonos"
 # Services dont la lecture a ete verifiee sur de vraies enceintes.
 SUPPORTED = {
     AMAZON: "Amazon Music",
@@ -44,14 +45,15 @@ SUPPORTED = {
     YOUSEE: "YouSee",
     IHEART: "iHeartRadio",
     ROVA: "Rova",
+    PLEX: "Plex",
 }
 STATIONS_ONLY = (RADIO, TUNEIN, CALM, IHEART, ROVA)
 # Services ranges en dossiers : leur accueil n'est qu'une liste de categories.
-FOLDERS = (CALM, YOUSEE, IHEART, ROVA)
+FOLDERS = (CALM, YOUSEE, IHEART, ROVA, PLEX)
 # Le dossier qui contient les radios, quand l'accueil propose aussi des podcasts.
 FIRST_FOLDER = {ROVA: "root:radio"}
 # Services sans podcast : tous leurs titres sont de la musique, quel que soit leur identifiant.
-MUSIC_ONLY = (YOUSEE,)
+MUSIC_ONLY = (YOUSEE, PLEX)
 # Services que Sonos ne sait pas chercher : la recherche se fait dans leurs dossiers.
 NOT_SEARCHABLE = (CALM, ROVA)
 # Titres demandes d'abord, puis a chaque page. Apple decoupe ses listes en blocs
@@ -78,6 +80,7 @@ PLAYLIST_SERVICES = {
     "spotify": (SPOTIFY, SPOTIFY_US),
     "deezer": (DEEZER, DEEZER_US),
     "yousee": (YOUSEE,),
+    "plex": (PLEX,),
 }
 
 
@@ -248,6 +251,11 @@ class Catalogue:
             return []
         if self.key == AMAZON:
             return [{"id": p["id"], "titre": p["nom"]} for p in await self.playlists()]
+        if self.key == PLEX:
+            folders = [i for i in await self._root_items() if i["type"] == "dossier"]
+            named = [f for f in folders if "playlist" in f["id"].casefold()]
+            found = await self._read_folders(named or folders, LIST_LIMIT if named else ROW_LIMIT)
+            return [item for content in found for item in content if item["type"] == "playlist"]
         if self.key == APPLE:
             items = await self._apple_playlists(strict=True)
         else:
@@ -293,19 +301,26 @@ class Catalogue:
             rows.insert(0, {"titre": "Your playlists", "items": items})
         return rows
 
+    async def _root_items(self) -> list[dict[str, Any]]:
+        """Ce que montre l'accueil du service, dossiers compris."""
+        page = await self.session.get(f"{self._v2}/containers/root/browse?muse2=true")
+        return [
+            item
+            for section in (page.get("sections") or {}).get("items") or []
+            for item in self.clean(section.get("items"), folders=True)
+        ]
+
     async def _folders_home(self) -> list[dict[str, Any]]:
         """Une rangee par dossier de l'accueil, avec ce qu'il contient."""
         if first := FIRST_FOLDER.get(self.key):
             items = self.clean(await self._resources("containers", first), folders=True)
         else:
-            page = await self.session.get(f"{self._v2}/containers/root/browse?muse2=true")
-            items = [
-                item
-                for section in (page.get("sections") or {}).get("items") or []
-                for item in self.clean(section.get("items"), folders=True)
-            ]
+            items = await self._root_items()
         folders = [item for item in items if item["type"] == "dossier"]
         rows = [{"titre": "Highlights", "items": [item for item in items if item["type"] != "dossier"]}]
+        if self.key == PLEX:
+            # Une bibliotheque peut etre grande : ses dossiers s'ouvrent aussi en entier.
+            rows.append({"titre": KIND_ROWS["dossier"], "items": folders})
         for folder, content in zip(folders, await self._read_folders(folders, ROW_LIMIT), strict=True):
             rows.append({"titre": folder["titre"], "items": content})
         return [row for row in rows if row["items"]]
@@ -422,6 +437,34 @@ class Catalogue:
         """Chercher dans tout le service."""
         if self.key in NOT_SEARCHABLE:
             return await self._search_folders(query)
+        if self.key != PLEX:
+            return await self._search_service(query)
+        # La recherche propre a Plex est parfois en panne, alors que celle de l'onglet "Tout" repond.
+        try:
+            if rows := await self._search_service(query):
+                return rows
+        except SonosSessionExpired:
+            raise
+        except SonosError as err:
+            LOGGER.debug("Search of this service unavailable: %s", err)
+        return await self._search_everywhere(query)
+
+    async def _search_everywhere(self, query: str) -> list[dict[str, Any]]:
+        """La recherche generale de Sonos, limitee a ce service."""
+        result = await self.session.get(
+            f"/api/content/v1/households/{quote(self._household, safe='')}"
+            f"/search?query={quote(query, safe='')}&services={self._service}&count=20"
+        )
+        found = [
+            item
+            for block in result.get("services") or []
+            if str(block.get("accountId")) == self.account
+            for item in self.clean(block.get("resources"))
+        ]
+        return _by_kind(found)
+
+    async def _search_service(self, query: str) -> list[dict[str, Any]]:
+        """La recherche propre au service."""
         result = await self.session.get(
             f"/api/content/v1/households/{quote(self._household, safe='')}"
             f"/services/{self._service}/accounts/{self.account}"
@@ -460,7 +503,8 @@ class Catalogue:
         rows = [{"titre": "Highlights", "items": self.clean(raw)}]
         for item in raw:
             container = unquote(item.get("resource", {}).get("id", {}).get("objectId", ""))
-            if container.endswith(("/releases", "/related-artists")) or ARTIST_LISTS.match(container):
+            listed = container.endswith(("/releases", "/related-artists")) or ARTIST_LISTS.match(container)
+            if listed or (self.key == PLEX and (item.get("resource") or {}).get("type") == "CONTAINER"):
                 try:
                     found = self.clean(await self._resources("containers", container, 50))
                 except SonosSessionExpired:
