@@ -6,6 +6,8 @@
 
 - **Calm Radio** is now supported: browse its categories, find a station by name and play it.
 - **YouSee** is now supported: browse, search and play tracks, albums and playlists.
+- **iHeartRadio** is now supported: browse and search its live and artist stations, and play them.
+- **Rova** is now supported: browse its live radio stations, find one by name and play it.
 - **Several accounts**: when the same music service is linked several times in the Sonos app, its page now lets you choose the account. Each Home Assistant user can set a default account.
 - **Folders**: the cards can now open the folders of a music service, for services whose home page is a list of categories.
 - **Start page**: each Home Assistant user can choose the page on which the player opens, home or a music service. The `start_page` option sets it for the dashboard, and a link can open a given service.
@@ -21,7 +23,8 @@
 - **Full player**: opened from another card, it now shows the speaker selected on that card.
 - **Missing artwork**: recently played music takes its artwork from the music service, and a tile without artwork shows the name of the music.
 - **Artwork**: when a speaker cannot provide the artwork of the current track, the cards now take it from the music service.
-- **Diagnostics**: the format of identifiers that contain an `@` is no longer hidden.
+- **Apple Music**: the tracks of your own library now appear in your playlists.
+- **Diagnostics**: the format of identifiers that contain an `@` is no longer hidden, the file shows the exact version, and it tells more about a service that is not supported yet.
 
 ## 1.4.0
 

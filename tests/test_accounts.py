@@ -1,9 +1,12 @@
 """Plusieurs comptes d'un meme service."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
+from soco.exceptions import SoCoUPnPException
 
+from custom_components.sonos_catalogue import player
 from custom_components.sonos_catalogue.catalogue import AMAZON, APPLE, RADIO
 from custom_components.sonos_catalogue.const import CONF_SERVICES, DOMAIN
 
@@ -131,6 +134,30 @@ async def test_play_uses_the_account(hass, two, hass_ws_client, monkeypatch):
         )
         assert answer["success"], answer
     assert used == ["1", "12"]
+
+
+@pytest.mark.parametrize(("several", "refused"), [(True, False), (True, True), (False, False)])
+def test_playlist_opened_by_its_account(several, refused):
+    """Avec deux comptes, l'enceinte doit savoir lequel ouvre la playlist."""
+    asked = []
+
+    def add(order, timeout):
+        text = dict(order)["EnqueuedURIMetaData"]
+        asked.append("real" if "SA_RINCON52231_X_#Svc52231-ab-Token" in text else "general")
+        if refused and asked[-1] == "real":
+            raise SoCoUPnPException("refused", "800", "")
+        return {"NumTracksAdded": "19"}
+
+    leader = SimpleNamespace(avTransport=SimpleNamespace(AddURIToQueue=add))
+    account = {
+        "key": APPLE,
+        "service": "52231",
+        "account": "12",
+        "username": "X_#Svc52231-ab-Token",
+        "several": "1" if several else "",
+    }
+    assert player.add_container(leader, {"type": "playlist", "id": "libraryplaylist:p.1"}, account, 1) == 19
+    assert asked == (["real"] if several else []) + (["general"] if refused or not several else [])
 
 
 async def test_history_and_current_track(hass, sonos, two, hass_ws_client, monkeypatch):

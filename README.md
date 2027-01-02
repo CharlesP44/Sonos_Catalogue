@@ -12,7 +12,7 @@ Browse your playlists, search for a track or a station and play it on your speak
 
 I use Sonos speakers at home, and I could not add Amazon Music to Music Assistant. So I decided to build my own solution, at first only for personal use.
 
-It then grew beyond that first need: the main music services are now supported (**Amazon Music, Apple Music, Spotify, Deezer, YouSee, TuneIn and Calm Radio**, along with Sonos Radio), and I am sharing it with everyone who has Sonos speakers and Home Assistant.
+It then grew beyond that first need: the main music services are now supported (**Amazon Music, Apple Music, Spotify, Deezer, YouSee, TuneIn, Calm Radio, iHeartRadio and Rova**, along with Sonos Radio), and I am sharing it with everyone who has Sonos speakers and Home Assistant.
 
 ## ✨ What you can do
 
@@ -71,8 +71,10 @@ It then grew beyond that first need: the main music services are now supported (
 | **Sonos Radio** | – | ✅ | ✅ |
 | **TuneIn** | – | ✅ | ✅ |
 | **Calm Radio** | – | ✅ | ✅ |
+| **iHeartRadio** | – | ✅ | ✅ |
+| **Rova** | – | ✅ | ✅ |
 
-Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. In Apple Music, Sonos only searches artists and tracks: open an artist to see the albums. TuneIn shows live radio stations only, not podcasts or genre folders. Calm Radio stations are arranged by category; the search looks at the names of the stations and categories. Stations with a small padlock on their artwork are reserved for Calm Radio Premium members: without a subscription, they do not start.
+Only the services **already linked in the Sonos app** are shown. A service linked later appears by itself within 6 hours, or as soon as you reload the integration. In Apple Music, Sonos only searches artists and tracks: open an artist to see the albums. TuneIn shows live radio stations only, not podcasts or genre folders. Calm Radio stations are arranged by category; the search looks at the names of the stations and categories. Stations with a small padlock on their artwork are reserved for Calm Radio Premium members: without a subscription, they do not start. iHeartRadio and Rova show radio stations only, not podcasts.
 
 When the same service is linked several times in the Sonos app, for example one Apple Music account per person, its page lets you choose the account. Changing it does not touch the music that is playing. **Use by default** keeps the displayed account for your Home Assistant user.
 
@@ -271,7 +273,7 @@ speakers:
 | Action | Purpose |
 | :--- | :--- |
 | `sonos_catalogue.play_playlist` | Plays a playlist by name: one of yours, or a public one. |
-| `sonos_catalogue.play_station` | Finds a Sonos Radio, TuneIn or Calm Radio station by name and plays it. |
+| `sonos_catalogue.play_station` | Finds a Sonos Radio, TuneIn, Calm Radio, iHeartRadio or Rova station by name and plays it. |
 | `sonos_catalogue.play` | Plays one specific item (used by automatic music). |
 
 `volume` (in %) and `ramp` (in seconds) are optional everywhere. The ramp stops if someone changes the volume.
@@ -367,4 +369,4 @@ Thank you! 🙏
 
 This project is released under the MIT license. See the [LICENSE](LICENSE) file for details.
 
-**Disclaimer:** this integration is not affiliated with, maintained by or sponsored by Sonos, Amazon, Apple, Spotify, Deezer, YouSee, TuneIn or Calm Radio. All names and trademarks belong to their respective owners.
+**Disclaimer:** this integration is not affiliated with, maintained by or sponsored by Sonos, Amazon, Apple, Spotify, Deezer, YouSee, TuneIn, Calm Radio, iHeartRadio or Rova. All names and trademarks belong to their respective owners.

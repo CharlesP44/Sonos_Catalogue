@@ -23,9 +23,10 @@ from homeassistant.components.http import KEY_HASS, KEY_HASS_USER, HomeAssistant
 from homeassistant.const import CONF_PASSWORD, __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.loader import async_get_integration
 
 from .catalogue import PARALLEL, SONOS, SUPPORTED, _defaults
-from .const import CONF_OFFERED, CONF_SERVICES, DOMAIN, VERSION
+from .const import CONF_OFFERED, CONF_SERVICES, DOMAIN
 from .coordinator import SonosCatalogueCoordinator, SonosCatalogueEntry
 from .player import service_number
 from .session import SonosError
@@ -47,8 +48,9 @@ SERVICE = re.compile(r"[a-z][a-z-]*(\.[a-z][a-z0-9-]*){1,5}")
 EMAIL = re.compile(r"[^\s@]+@[^\s@]+")
 # Champs dont la valeur est une constante de Sonos, sans rien de personnel.
 CONSTANTS = {"type", "action", "actions", "containerType", "resourceOrder"}
-# Ce qui se lance : inutile d'ouvrir d'autres dossiers une fois trouve.
-PLAYABLE = {"ALBUM", "PLAYLIST", "PROGRAM", "STREAM", "TRACK"}
+# Ce qui se lance : inutile d'ouvrir d'autres dossiers une fois trouve. Un programme ne suffit
+# pas : Plex en met sur son accueil, a cote des dossiers de la bibliotheque.
+PLAYABLE = {"ALBUM", "PLAYLIST", "STREAM", "TRACK"}
 # Champs qui portent un identifiant : on garde seulement son format.
 IDENTIFIERS = {"objectId", "containerId", "artistId", "albumId"}
 WORDS = set(
@@ -84,7 +86,7 @@ class ReportView(HomeAssistantView):
 async def async_report(hass: HomeAssistant, entry: SonosCatalogueEntry) -> dict[str, Any]:
     """Tout ce qui aide a comprendre une panne ou un service inconnu."""
     result: dict[str, Any] = {
-        "version": VERSION,
+        "version": str((await async_get_integration(hass, DOMAIN)).version),
         "home_assistant": HA_VERSION,
         "state": entry.state.value,
         "password_kept": CONF_PASSWORD in entry.data,
@@ -140,8 +142,9 @@ async def _answers(coordinator: SonosCatalogueCoordinator, secrets: set[str]) ->
         found = await asyncio.gather(*(ask(path) for path in paths.values()))
         return {name: shown for name, (_, shown) in zip(paths, found, strict=True)}
 
-    async def open_folders(place: str, home: Any) -> list[dict[str, Any]]:
+    async def open_folders(place: str, home: Any, pages: list[Any]) -> list[dict[str, Any]]:
         """Descendre dans les dossiers d'un service inconnu, jusqu'a quelque chose qui se lance."""
+        pages.append(home)
         if _has_playable(home):
             return []
         opened: list[dict[str, Any]] = []
@@ -158,12 +161,30 @@ async def _answers(coordinator: SonosCatalogueCoordinator, secrets: set[str]) ->
             if not _items(page):
                 page, found["browse"] = await ask(f"{where}/browse?muse2=true")
             opened.append(found)
+            pages.append(page)
             if _has_playable(page):
                 break
             if level < FOLDER_DEPTH:
                 # Le contenu de ce dossier d'abord, puis les dossiers voisins.
                 waiting = [(inside, level + 1) for inside in _folders(page)] + waiting
         return opened
+
+    async def open_lists(place: str, pages: list[Any]) -> dict[str, Any]:
+        """Les titres du premier album et de la premiere playlist rencontres."""
+        paths: dict[str, str] = {}
+        for resource in (_resource(item) for page in pages for item in _items(page)):
+            identifier = resource["id"].get("objectId") if isinstance(resource.get("id"), dict) else None
+            if not isinstance(identifier, str) or not identifier:
+                continue
+            name = quote(unquote(identifier), safe="")
+            if resource.get("type") == "ALBUM":
+                paths.setdefault("album", f"/api/content/v2/{place}/albums/{name}/browse?muse2=true")
+            elif resource.get("type") == "PLAYLIST":
+                paths.setdefault(
+                    "playlist",
+                    f"/api/content/v2/{place}/playlists/{name}/resources?count=20&offset=0&muse2=true",
+                )
+        return await read(paths)
 
     async def household(item: dict[str, Any]) -> dict[str, Any]:
         identifier, owner = str(item.get("id") or ""), str(item.get("ownerLuid") or "")
@@ -188,7 +209,13 @@ async def _answers(coordinator: SonosCatalogueCoordinator, secrets: set[str]) ->
             )
             answers: dict[str, Any] = {"home": home_shown, "search": search_shown}
             if not supported:
-                answers["folders"] = await open_folders(place, home)
+                # La recherche de l'onglet "Tout" de Sonos repond parfois quand celle du service refuse.
+                found, answers["search_all"] = await ask(
+                    f"/api/content/v1/{where}/search?query={QUERY}&services={quote(number, safe='')}&count=5"
+                )
+                pages: list[Any] = []
+                answers["folders"] = await open_folders(place, home, pages)
+                answers["lists"] = await open_lists(place, [*pages, *_found(found)])
             return {
                 "service": key if SERVICE.fullmatch(key) else HIDDEN,
                 "service_id": int(number) if number.isdecimal() else None,
@@ -220,6 +247,12 @@ def _items(page: Any) -> list[dict[str, Any]]:
     sections = page.get("sections")
     blocks = [page, *(_dicts(sections.get("items")) if isinstance(sections, dict) else [])]
     return [item for block in blocks for item in _dicts(block.get("items"))]
+
+
+def _found(answer: Any) -> list[dict[str, Any]]:
+    """Resultats de la recherche generale, presentes comme des pages."""
+    services = answer.get("services") if isinstance(answer, dict) else None
+    return [{"items": service.get("resources")} for service in _dicts(services)]
 
 
 def _dicts(value: Any) -> list[dict[str, Any]]:

@@ -143,7 +143,7 @@ async def test_nothing_private(hass, hass_client, hass_client_no_auth, sonos, re
     assert playlist["resource"]["id"] == {"objectId": "id: spotify:playlist:x", "accountId": "text"}
     assert playlist["resource"]["defaults"]["decoded"]["containerId"] == "id: spotify:user:x.x:playlist:x"
     assert playlist[HIDDEN] == {HIDDEN: "int"}
-    assert len(asked) == len(set(asked)) == 8
+    assert len(asked) == len(set(asked)) == 11  # dont la recherche generale, un album et une playlist
 
 
 async def test_site_down(hass, hass_client, hass_client_no_auth, sonos, ready):
@@ -241,6 +241,37 @@ async def test_identifiers_with_an_at_sign(hass, hass_client, hass_client_no_aut
     )  # fmt: skip
     shown = folders[0]["resources"]["structure"]["items"]["items"]
     assert shown == [{"type": "PLAYLIST", "name": "text", "id": {"objectId": "id: playlist@x"}}]
+
+
+async def test_service_like_plex(hass, hass_client, hass_client_no_auth, sonos, ready):
+    """Un programme sur l'accueil n'arrete pas la visite, et la recherche generale est essayee."""
+    program = {"type": "PROGRAM", "name": "Marie", "id": {"objectId": "library:3:radio:x"}}
+    album = {"type": "ALBUM", "name": "Marie", "id": {"objectId": "album:12"}}
+    track = {"type": "TRACK", "name": "Marie", "id": {"objectId": "track:34"}}
+    pages = {
+        "/containers/root/browse": {"sections": {"items": [{"items": [program, folder("library:3")]}]}},
+        "/containers/library%3A3/resources": {"items": [album]},
+        "/albums/album%3A12/browse": {"tracks": {"items": [track]}},
+        "/search?query=love&services=76807": {"services": [{"serviceId": "76807", "resources": [track]}]},
+    }
+    private_site(sonos)
+    site = sonos.get
+
+    async def get(path):
+        if "/services/76807/" in path or "services=76807" in path:
+            for name, page in pages.items():
+                if name in path:
+                    return page
+        return await site(path)
+
+    sonos.get = get
+    found = await download(hass_client, hass_client_no_auth, ready)
+    assert "Marie" not in json.dumps(found)
+    answers = found["answers"]["systems"][0]["services"][1]["answers"]
+    assert [f["id"] for f in answers["folders"]] == ["id: library:#"]
+    assert "track:#" in json.dumps(answers["search_all"])
+    assert list(answers["lists"]) == ["album"]
+    assert "track:#" in json.dumps(answers["lists"])
 
 
 def test_error_codes():

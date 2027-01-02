@@ -28,6 +28,8 @@ DEEZER_US = "com.deezer.sonos.us"
 TUNEIN = "com.tunein.sonos"
 CALM = "com.calmradio.api.sonos"
 YOUSEE = "dk.yousee.sonos"
+IHEART = "com.iheart.sonos"
+ROVA = "io.radioapi.sonos"
 # Services dont la lecture a ete verifiee sur de vraies enceintes.
 SUPPORTED = {
     AMAZON: "Amazon Music",
@@ -40,14 +42,18 @@ SUPPORTED = {
     TUNEIN: "TuneIn",
     CALM: "Calm Radio",
     YOUSEE: "YouSee",
+    IHEART: "iHeartRadio",
+    ROVA: "Rova",
 }
-STATIONS_ONLY = (RADIO, TUNEIN, CALM)
+STATIONS_ONLY = (RADIO, TUNEIN, CALM, IHEART, ROVA)
 # Services ranges en dossiers : leur accueil n'est qu'une liste de categories.
-FOLDERS = (CALM, YOUSEE)
+FOLDERS = (CALM, YOUSEE, IHEART, ROVA)
+# Le dossier qui contient les radios, quand l'accueil propose aussi des podcasts.
+FIRST_FOLDER = {ROVA: "root:radio"}
 # Services sans podcast : tous leurs titres sont de la musique, quel que soit leur identifiant.
 MUSIC_ONLY = (YOUSEE,)
 # Services que Sonos ne sait pas chercher : la recherche se fait dans leurs dossiers.
-NOT_SEARCHABLE = (CALM,)
+NOT_SEARCHABLE = (CALM, ROVA)
 # Titres demandes d'abord, puis a chaque page. Apple decoupe ses listes en blocs
 # de 100 et arrondit toute autre position au bloc suivant : il faut les respecter.
 PAGES = {APPLE: (100, 100)} | dict.fromkeys((SPOTIFY, SPOTIFY_US, DEEZER, DEEZER_US), (10, 100))
@@ -165,6 +171,7 @@ class Catalogue:
             "service": self._service,
             "account": self.account,
             "username": self._username,
+            "several": "1" if self.id != self.key else "",
         }
 
     def clean(self, items: list[dict[str, Any]] | None, folders: bool = False) -> list[dict[str, Any]]:
@@ -288,12 +295,15 @@ class Catalogue:
 
     async def _folders_home(self) -> list[dict[str, Any]]:
         """Une rangee par dossier de l'accueil, avec ce qu'il contient."""
-        page = await self.session.get(f"{self._v2}/containers/root/browse?muse2=true")
-        items = [
-            item
-            for section in (page.get("sections") or {}).get("items") or []
-            for item in self.clean(section.get("items"), folders=True)
-        ]
+        if first := FIRST_FOLDER.get(self.key):
+            items = self.clean(await self._resources("containers", first), folders=True)
+        else:
+            page = await self.session.get(f"{self._v2}/containers/root/browse?muse2=true")
+            items = [
+                item
+                for section in (page.get("sections") or {}).get("items") or []
+                for item in self.clean(section.get("items"), folders=True)
+            ]
         folders = [item for item in items if item["type"] == "dossier"]
         rows = [{"titre": "Highlights", "items": [item for item in items if item["type"] != "dossier"]}]
         for folder, content in zip(folders, await self._read_folders(folders, ROW_LIMIT), strict=True):
@@ -429,10 +439,10 @@ class Catalogue:
             }
         )
         order = [k for k in result.get("resourceOrder") or names if k in names]
-        rows = [
-            {"titre": names[k], "items": self.clean((result.get(k) or {}).get("resources"))} for k in order
-        ]
-        return [row for row in rows if row["items"]]
+        rows: dict[str, list[dict[str, Any]]] = {}
+        for kind in order:  # les programmes et les radios en direct vont dans la meme rangee
+            rows.setdefault(names[kind], []).extend(self.clean((result.get(kind) or {}).get("resources")))
+        return [{"titre": title, "items": items} for title, items in rows.items() if items]
 
     async def browse(self, kind: str, object_id: str) -> dict[str, Any]:
         """Contenu d'une playlist, d'un album, d'un artiste ou d'un dossier."""
@@ -539,10 +549,12 @@ KIND_ROWS = {
     "titre": "Tracks",
 }
 # Les episodes de podcast sont aussi des "TRACK", mais se lisent autrement.
-TRACKS = re.compile(r".*:track:|song:|tr(-flac)?:\d")
-# Stations lisibles : Sonos Radio, TuneIn, Deezer, Spotify et Calm Radio. Les autres ont un format inconnu.
+# "librarytrack:" : les titres ajoutes a la bibliotheque Apple Music.
+TRACKS = re.compile(r".*:track:|song:|librarytrack:|tr(-flac)?:\d")
+# Stations dont le format est connu : Sonos Radio, TuneIn, Calm Radio, Deezer, Spotify, iHeartRadio et Rova.
 STATIONS = re.compile(
     r"sonos:|s\d+$|stream:\d+$|flow(-|$)|radio-(artist|track)-\d|spotify:(artist|track)Radio:"
+    r"|(live_stations|artist_radio)\.\d+$|station:[\w-]+$"
 )
 # Discographie, playlists et artistes proches d'un artiste Deezer.
 ARTIST_LISTS = re.compile(r"(albums|playlists|related)-artist-\d+$")

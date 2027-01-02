@@ -4,8 +4,8 @@ import { compteDe, expliquer, langue, logo, nombre, parler, pourcent, reglages, 
    media_player / sonos de Home Assistant pour le reste. */
 {
 const MEM = "sonos-lecteur-";
-const RADIO = "radio.sonos.sali", TUNEIN = "com.tunein.sonos", CALM = "com.calmradio.api.sonos", APPLE = "com.apple.sonos-music";
-const STATIONS = [RADIO, TUNEIN, CALM]; // services sans titres ni albums a chercher
+const RADIO = "radio.sonos.sali", TUNEIN = "com.tunein.sonos", CALM = "com.calmradio.api.sonos", IHEART = "com.iheart.sonos", ROVA = "io.radioapi.sonos", APPLE = "com.apple.sonos-music";
+const STATIONS = [RADIO, TUNEIN, CALM, IHEART, ROVA]; // services sans titres ni albums a chercher
 const P = {
   lire: "M8 5v14l11-7z",
   pause: "M6 5h4v14H6zM14 5h4v14h-4z",
@@ -84,7 +84,7 @@ const REGLAGES = ["bass", "treble", "balance", "loudness", "night_mode", "night_
 const TV = ["night_mode", "night_sound", "speech_enhancement", "dialog_level", "audio_delay"];
 const PROG = "sonos_lecteur_";
 const PROGRAMMABLES = ["playlist", "album", "station", "playlist_sonos"];
-const NOMS = { "com.amazonmusic.sonos": "Amazon Music", [APPLE]: "Apple Music", [RADIO]: "Sonos Radio", [TUNEIN]: "TuneIn", [CALM]: "Calm Radio", "dk.yousee.sonos": "YouSee", "com.spotify.sonos.eu": "Spotify", "com.spotify.sonos.us": "Spotify", "com.deezer.sonos": "Deezer", "com.deezer.sonos.us": "Deezer" };
+const NOMS = { "com.amazonmusic.sonos": "Amazon Music", [APPLE]: "Apple Music", [RADIO]: "Sonos Radio", [TUNEIN]: "TuneIn", [CALM]: "Calm Radio", [IHEART]: "iHeartRadio", [ROVA]: "Rova", "dk.yousee.sonos": "YouSee", "com.spotify.sonos.eu": "Spotify", "com.spotify.sonos.us": "Spotify", "com.deezer.sonos": "Deezer", "com.deezer.sonos.us": "Deezer" };
 const SEMAINE = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 /* [code, initiale, nom], dans la langue de l'utilisateur ; le 1er janvier 2024 est un lundi. */
 const jours = () => SEMAINE.map((code, i) => [code, ...["narrow", "long"].map((weekday) => new Intl.DateTimeFormat(langue(), { weekday }).format(new Date(2024, 0, i + 1)))]);
@@ -1154,6 +1154,17 @@ class SonosCatalogueLecteur extends HTMLElement {
     const garde = await this._lirePerso().catch(() => lireMem("perso", null));
     this._perso = { favoris: garde?.favoris || [], groupes: garde?.groupes || [], prereglages: garde?.prereglages || [], debut: garde?.debut || "", comptes: garde?.comptes || {} };
   }
+  /* Une epingle a pu etre ajoutee ailleurs, sur un autre appareil ou dans une autre page. */
+  async _relirePerso() {
+    const avant = this._perso, v = await this._lirePerso().catch(() => null);
+    if (!v || this._perso !== avant) return; // en panne, ou modifie ici entre-temps
+    const p = { favoris: v.favoris || [], groupes: v.groupes || [], prereglages: v.prereglages || [], debut: v.debut || "", comptes: v.comptes || {} };
+    if (JSON.stringify(p) === JSON.stringify(avant)) return;
+    this._perso = p;
+    garder("perso", p);
+    this._dessinerCote();
+    this._rafraichirAccueil();
+  }
   async _lirePerso() { return (await this._hass.callWS({ type: "frontend/get_user_data", key: "sonos_catalogue_lecteur" })).value; }
   async _modifierPerso(changer, message) {
     try {
@@ -1514,6 +1525,7 @@ class SonosCatalogueLecteur extends HTMLElement {
   _aller(onglet) {
     // Une musique ouverte depuis un autre compte ne change pas celui de l'utilisateur.
     this._service = this._accueil?.services.find((x) => x.cle === this._service?.cle) || this._service;
+    if (onglet === "accueil") this._relirePerso();
     if (onglet === "accueil" && Date.now() - (this._compteLu || 0) > 60000) { this._compteLu = Date.now(); this._chargerCompte(); }
     this._pile = [];
     this._onglet = onglet;

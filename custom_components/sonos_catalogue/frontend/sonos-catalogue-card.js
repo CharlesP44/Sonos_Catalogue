@@ -163,7 +163,7 @@ class SonosCatalogueCard extends HTMLElement {
     this._onglets.replaceChildren(...(services.length > 1 ? services : []).map((x) => el("button", {
       class: "onglet", role: "tab", "aria-selected": String(x === service), onclick: () => x !== this._service && this._choisirService(x),
     }, logo(x, ""), x.compte ? `${x.nom} · ${x.compte}` : x.nom)));
-    this._champ.placeholder = { "radio.sonos.sali": tr("Search for a station"), "com.tunein.sonos": tr("Search for a station"), "com.calmradio.api.sonos": tr("Search for a station"), "com.apple.sonos-music": tr("Track or artist") }[service.cle] || tr("Track, album, artist, playlist");
+    this._champ.placeholder = { "radio.sonos.sali": tr("Search for a station"), "com.tunein.sonos": tr("Search for a station"), "com.calmradio.api.sonos": tr("Search for a station"), "com.iheart.sonos": tr("Search for a station"), "io.radioapi.sonos": tr("Search for a station"), "com.apple.sonos-music": tr("Track or artist") }[service.cle] || tr("Track, album, artist, playlist");
     this._champ.value = "";
     this._effacer.toggleAttribute("hidden", true);
     clearTimeout(this._minuteur);

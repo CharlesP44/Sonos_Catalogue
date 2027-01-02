@@ -10,7 +10,9 @@ from custom_components.sonos_catalogue.catalogue import (
     APPLE,
     CALM,
     DEEZER,
+    IHEART,
     RADIO,
+    ROVA,
     SPOTIFY,
     TUNEIN,
     Catalogue,
@@ -27,6 +29,8 @@ SPOTIFY_LINK = link(SPOTIFY, 2311, 6)
 DEEZER_LINK = link(DEEZER, 519, 7)
 TUNEIN_LINK = link(TUNEIN, 85255, 8)
 CALM_LINK = link(CALM, 36871, 10)
+IHEART_LINK = link(IHEART, 1543, 4)
+ROVA_LINK = link(ROVA, 77319, 5)
 
 
 @pytest.mark.parametrize(
@@ -34,6 +38,11 @@ CALM_LINK = link(CALM, 36871, 10)
     [
         ("spotify:track:0DiW", SPOTIFY_LINK, "x-sonos-spotify:spotify%3atrack%3a0DiW?sid=9&flags=8232&sn=6"),
         ("tr-flac:3135553", DEEZER_LINK, "x-sonos-http:tr-flac%3a3135553.flac?sid=2&flags=8232&sn=7"),
+        (
+            "librarytrack:a.1",
+            link(APPLE, 52231, 5),
+            "x-sonos-http:librarytrack%3aa.1.mp4?sid=204&flags=8232&sn=5",
+        ),
         ("tr:3135553", DEEZER_LINK, "x-sonos-http:tr%3a3135553.mp3?sid=2&flags=8224&sn=7"),
     ],
 )
@@ -47,6 +56,9 @@ def test_track_uri(track, account, uri):
     [
         ("s6566", TUNEIN_LINK, "x-sonosapi-stream:s6566?sid=333&flags=8224&sn=8"),
         ("stream:19", CALM_LINK, "x-sonosapi-stream:stream%3a19?sid=144&flags=8232&sn=10"),
+        ("live_stations.6198", IHEART_LINK, "x-sonosapi-stream:live_stations.6198?sid=6&flags=8232&sn=4"),
+        ("artist_radio.33221", IHEART_LINK, "x-sonosapi-radio:artist_radio.33221?sid=6&flags=0&sn=4"),
+        ("station:theedge", ROVA_LINK, "x-sonosapi-stream:station%3atheedge?sid=302&flags=8232&sn=5"),
         ("flow", DEEZER_LINK, "x-sonosapi-radio:flow?sid=2&flags=8300&sn=7"),
         ("sonos:1", link(RADIO, 77575, 1), "x-sonosapi-radio:sonos%3a1?sid=303&flags=8300&sn=1"),
     ],
@@ -64,6 +76,7 @@ def test_station_metadata():
         {"id": "stream:19", "titre": "SLEEP", "image": "https://a/b?c&d"}, CALM_LINK
     )
     assert 'id="10092020stream%3a19"' in text
+    assert 'id="100c0000artist_radio.1"' in player.station_metadata({"id": "artist_radio.1"}, IHEART_LINK)
     assert "<upnp:albumArtURI>https://a/b?c&amp;d</upnp:albumArtURI>" in text
 
 
@@ -77,6 +90,11 @@ def test_station_metadata():
         ("PROGRAM", "flow-multiflow-happy", True),
         ("PROGRAM", "radio-artist-27", True),
         ("PROGRAM", "spotify%3AartistRadio%3A4tZ", True),
+        ("TRACK", "librarytrack%3Ai.Ab1", True),
+        ("STREAM", "live_stations.6198", True),
+        ("PROGRAM", "artist_radio.33221", True),
+        ("PROGRAM", "my_radio.favorites-1_x", False),
+        ("STREAM", "station%3A2-1-auckland", True),
         ("STREAM", "tunein%3A4371", False),
         ("STREAM", "hls%3Ara.1", False),
         ("PROGRAM", "radio%3Ara.1", False),
@@ -88,6 +106,35 @@ def test_only_playable_items_are_kept(kind, object_id, kept):
     if kind in ("STREAM", "PROGRAM"):
         item["type"] = "ITEM_STATION"
     assert bool(_normalize([item])) is kept
+
+
+async def test_rova_opens_on_its_stations():
+    """Les podcasts de l'accueil sont laisses de cote, et la recherche se fait dans les dossiers."""
+    pages = {
+        "/root/browse": {
+            "sections": {"items": [{"items": [entry("ITEM_AUDIO", "CONTAINER", "root:podcasts", "P")]}]}
+        },
+        "/containers/root%3Aradio/": {"items": [entry("ITEM_AUDIO", "CONTAINER", "root:radio:nz", "All")]},
+        "/containers/root%3Aradio%3Anz/": {
+            "items": [entry("ITEM_STATION", "STREAM", "station%3Atheedge", "The Edge")]
+        },
+    }
+    rova = catalogue(ROVA, pages)
+    assert [(r["titre"], [i["id"] for i in r["items"]]) for r in await rova.home()] == [
+        ("All", ["station:theedge"])
+    ]
+    assert [r["items"][0]["titre"] for r in await rova.search("edge")] == ["The Edge"]
+
+
+async def test_iheart_search_in_one_row():
+    found = {
+        "resourceOrder": ["PROGRAMS", "STREAMS", "PODCASTS"],
+        "PROGRAMS": {"resources": [{"type": "PROGRAM", "name": "A", "id": {"objectId": "artist_radio.1"}}]},
+        "STREAMS": {"resources": [{"type": "STREAM", "name": "B", "id": {"objectId": "live_stations.2"}}]},
+        "PODCASTS": {"resources": [{"type": "PODCAST", "name": "C", "id": {"objectId": "podcast_show.3"}}]},
+    }
+    rows = await catalogue(IHEART, {"/search": found}).search("x")
+    assert [(r["titre"], [i["titre"] for i in r["items"]]) for r in rows] == [("Stations", ["A", "B"])]
 
 
 class Site:

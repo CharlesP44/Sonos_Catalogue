@@ -29,7 +29,7 @@ CHECK_EVERY = 0.4  # secondes entre deux verifications du demarrage
 START_LIMIT = 8.0
 STATION_FLAGS = 8300
 STREAM_FLAGS = 8224
-CALM_FLAGS = 8232
+LIVE_FLAGS = 8232  # Calm Radio, iHeartRadio et Rova
 
 
 class Format(NamedTuple):
@@ -80,18 +80,27 @@ def uri_account(uri: str) -> str:
     return found[1] if found else ""
 
 
+def _is_tunein(station_id: str) -> bool:
+    return re.fullmatch(r"s\d+", station_id) is not None
+
+
 def _is_stream(station_id: str) -> bool:
-    """Radio en direct (TuneIn, Calm Radio), et non un programme de titres."""
-    return re.fullmatch(r"s\d+|stream:\d+", station_id) is not None
+    """Radio en direct, et non un programme de titres."""
+    return _is_tunein(station_id) or station_id.startswith(("stream:", "live_stations.", "station:"))
+
+
+def _program_flags(station_id: str) -> int:
+    """Les programmes d'iHeartRadio partent sans option."""
+    return 0 if station_id.startswith("artist_radio.") else STATION_FLAGS
 
 
 def station_uri(station_id: str, link: dict[str, str]) -> str:
     """Adresse d'une station ou d'une radio en direct."""
     if _is_stream(station_id):
         scheme = "x-sonosapi-stream"
-        flags = CALM_FLAGS if station_id.startswith("stream:") else STREAM_FLAGS
+        flags = STREAM_FLAGS if _is_tunein(station_id) else LIVE_FLAGS
     else:
-        scheme, flags = "x-sonosapi-radio", STATION_FLAGS
+        scheme, flags = "x-sonosapi-radio", _program_flags(station_id)
     return f"{scheme}:{_object_id(station_id)}?sid={service_number(link)}&flags={flags}&sn={link['account']}"
 
 
@@ -99,10 +108,10 @@ def station_metadata(station: dict[str, Any], link: dict[str, str]) -> str:
     """Nom de la station et compte a utiliser. Sonos Radio s'en passe."""
     if station["id"].startswith("sonos:"):
         return ""
-    prefix = "10092020" if _is_stream(station["id"]) else "100c206c"
+    prefix = "10092020" if _is_stream(station["id"]) else f"100c{_program_flags(station['id']):04x}"
     image = str(station.get("image") or "")
     art = ""
-    if station["id"].startswith("stream:") and image.startswith("https://"):
+    if _is_stream(station["id"]) and not _is_tunein(station["id"]) and image.startswith("https://"):
         # Sans elle, l'historique Sonos montre la station sans pochette.
         art = f"<upnp:albumArtURI>{escape(image)}</upnp:albumArtURI>"
     return (
@@ -250,31 +259,38 @@ def add_container(
         prefix, flags = PLAIN_CONTAINERS[element["type"]], 0
     item = prefix + _object_id(element["id"])
     uri = f"x-rincon-cpcontainer:{item}?sid={service_number(link)}&flags={flags}&sn={link['account']}"
-    metadata = (
-        '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/"'
-        ' xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"'
-        ' xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/"'
-        ' xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">'
-        f'<item id="{item}" parentID="-1" restricted="true">'
-        f"<dc:title>{escape(element.get('titre') or '')}</dc:title><upnp:class>{kind}</upnp:class>"
-        '<desc id="cdudn" nameSpace="urn:schemas-rinconnetworks-com:metadata-1-0/">'
-        f"SA_RINCON{link['service']}_X_#Svc{link['service']}-0-Token</desc></item></DIDL-Lite>"
-    )
-    try:
-        answer = leader.avTransport.AddURIToQueue(
-            [
-                ("InstanceID", 0),
-                ("EnqueuedURI", uri),
-                ("EnqueuedURIMetaData", metadata),
-                ("DesiredFirstTrackNumberEnqueued", position),
-                ("EnqueueAsNext", int(as_next)),
-            ],
-            timeout=CONTAINER_TIMEOUT,
+    names = [f"X_#Svc{link['service']}-0-Token"]
+    if link.get("several") and link["username"]:
+        # Le nom general ne dit pas quel compte doit ouvrir la playlist : donner le vrai d'abord.
+        names.insert(0, escape(link["username"]))
+    for name in names:
+        metadata = (
+            '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/"'
+            ' xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"'
+            ' xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/"'
+            ' xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">'
+            f'<item id="{item}" parentID="-1" restricted="true">'
+            f"<dc:title>{escape(element.get('titre') or '')}</dc:title><upnp:class>{kind}</upnp:class>"
+            '<desc id="cdudn" nameSpace="urn:schemas-rinconnetworks-com:metadata-1-0/">'
+            f"SA_RINCON{link['service']}_{name}</desc></item></DIDL-Lite>"
         )
-    except SoCoUPnPException as err:
-        LOGGER.debug("Container refused by the speaker (%s), adding tracks one by one", err.error_code)
-        return 0
-    return int(answer.get("NumTracksAdded") or 0)
+        try:
+            answer = leader.avTransport.AddURIToQueue(
+                [
+                    ("InstanceID", 0),
+                    ("EnqueuedURI", uri),
+                    ("EnqueuedURIMetaData", metadata),
+                    ("DesiredFirstTrackNumberEnqueued", position),
+                    ("EnqueueAsNext", int(as_next)),
+                ],
+                timeout=CONTAINER_TIMEOUT,
+            )
+        except SoCoUPnPException as err:
+            LOGGER.debug("Container refused by the speaker (%s)", err.error_code)
+            continue
+        if count := int(answer.get("NumTracksAdded") or 0):
+            return count
+    return 0
 
 
 def find_track(leader: Any, track_id: str) -> int | None:
