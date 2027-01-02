@@ -7,9 +7,18 @@
 - **Calm Radio** is now supported: browse its categories, find a station by name and play it.
 - **YouSee** is now supported: browse, search and play tracks, albums and playlists.
 - **Folders**: the cards can now open the folders of a music service, for services whose home page is a list of categories.
+- **Start page**: each Home Assistant user can choose the page on which the player opens, home or a music service. The `start_page` option sets it for the dashboard, and a link can open a given service.
+- **Home page**: the `home_sections` option chooses the sections and their order. Without any preset, the Presets section now takes a single line.
+- **Service pages**: shortcuts at the top lead straight to each section, such as your playlists.
+- **Search**: show only the artists, tracks, albums, playlists or stations that were found.
+- **Mini player**: the `choose_music` option opens the list of music in a window, or hides the button.
+- **Bar**: the `track_buttons` option shows the previous and next buttons on a narrow card.
 
 ### Fixed
 
+- **Mini player**: with a small fixed height, the buttons no longer overlap, and the lists use the whole card.
+- **Full player**: opened from another card, it now shows the speaker selected on that card.
+- **Missing artwork**: recently played music takes its artwork from the music service, and a tile without artwork shows the name of the music.
 - **Artwork**: when a speaker cannot provide the artwork of the current track, the cards now take it from the music service.
 - **Diagnostics**: the format of identifiers that contain an `@` is no longer hidden.
 

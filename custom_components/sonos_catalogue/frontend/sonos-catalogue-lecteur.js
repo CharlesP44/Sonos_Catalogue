@@ -4,7 +4,7 @@ import { expliquer, langue, logo, nombre, parler, pourcent, reglages, tr, encein
    media_player / sonos de Home Assistant pour le reste. */
 {
 const MEM = "sonos-lecteur-";
-const RADIO = "radio.sonos.sali", TUNEIN = "com.tunein.sonos", CALM = "com.calmradio.api.sonos";
+const RADIO = "radio.sonos.sali", TUNEIN = "com.tunein.sonos", CALM = "com.calmradio.api.sonos", APPLE = "com.apple.sonos-music";
 const STATIONS = [RADIO, TUNEIN, CALM]; // services sans titres ni albums a chercher
 const P = {
   lire: "M8 5v14l11-7z",
@@ -73,12 +73,18 @@ const sur = (u) => typeof u === "string" && (u.startsWith("https://") || /^\/(?!
 const lireMem = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(MEM + cle)) ?? defaut; } catch (_) { return defaut; } };
 const garder = (cle, v) => { try { localStorage.setItem(MEM + cle, JSON.stringify(v)); } catch (_) { /* stockage indisponible */ } };
 
+/* Enceinte choisie sur une petite carte, a reprendre dans le grand lecteur qu'elle ouvre. */
+let arrivee = null;
+/* Rangees de l'accueil du grand lecteur, dans leur ordre habituel. */
+const RANGEES = ["presets", "recently_played", "services", "pinned", "sonos_favourites", "sonos_playlists", "sources"];
+const simple = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, "");
+
 /* Reglages du son des enceintes, fournis par l'integration Sonos de Home Assistant. */
 const REGLAGES = ["bass", "treble", "balance", "loudness", "night_mode", "night_sound", "speech_enhancement", "dialog_level", "sub_enabled", "sub_gain", "surround_enabled", "surround_level", "music_surround_level", "surround_mode", "audio_delay"];
 const TV = ["night_mode", "night_sound", "speech_enhancement", "dialog_level", "audio_delay"];
 const PROG = "sonos_lecteur_";
 const PROGRAMMABLES = ["playlist", "album", "station", "playlist_sonos"];
-const NOMS = { "com.amazonmusic.sonos": "Amazon Music", "com.apple.sonos-music": "Apple Music", [RADIO]: "Sonos Radio", [TUNEIN]: "TuneIn", [CALM]: "Calm Radio", "dk.yousee.sonos": "YouSee", "com.spotify.sonos.eu": "Spotify", "com.spotify.sonos.us": "Spotify", "com.deezer.sonos": "Deezer", "com.deezer.sonos.us": "Deezer" };
+const NOMS = { "com.amazonmusic.sonos": "Amazon Music", [APPLE]: "Apple Music", [RADIO]: "Sonos Radio", [TUNEIN]: "TuneIn", [CALM]: "Calm Radio", "dk.yousee.sonos": "YouSee", "com.spotify.sonos.eu": "Spotify", "com.spotify.sonos.us": "Spotify", "com.deezer.sonos": "Deezer", "com.deezer.sonos.us": "Deezer" };
 const SEMAINE = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 /* [code, initiale, nom], dans la langue de l'utilisateur ; le 1er janvier 2024 est un lundi. */
 const jours = () => SEMAINE.map((code, i) => [code, ...["narrow", "long"].map((weekday) => new Intl.DateTimeFormat(langue(), { weekday }).format(new Date(2024, 0, i + 1)))]);
@@ -152,6 +158,11 @@ h1,h2,h3,p{margin:0}
 .puce[aria-pressed=true]{background:var(--encre);color:var(--fond)}
 .rangee{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 10px}
 .rangee h2{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.rangee h2 small{display:block;font-size:13px;font-weight:500;letter-spacing:0;color:var(--gris)}
+.rangee:focus{outline:none}
+.lien.ajout{display:flex;align-items:center;gap:6px}
+.reprises+.puces{margin-top:12px}
+.bascules+.choix{margin-top:12px}
 .lien{color:var(--vif);font-weight:600;min-height:40px;flex:none}
 .rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:16px;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}
 .rail .tuile{width:150px;flex:none;scroll-snap-align:start}
@@ -159,6 +170,9 @@ h1,h2,h3,p{margin:0}
 .pochette{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--creux);color:var(--gris)}
 .pochette>svg{position:absolute;inset:0;margin:auto;width:36%;height:36%;opacity:.6}
 .pochette img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.nomme{position:absolute;inset:0;display:flex;padding:12px;background:var(--creux);color:var(--encre);font-size:17px;font-weight:650;line-height:1.25}
+.tuile.artiste .nomme{align-items:center;justify-content:center;padding:12%}
+.nomme>span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;max-width:100%}
 .tuile{position:relative}
 .tuile>button:first-child{display:block;width:100%}
 .tuile.artiste .pochette{border-radius:50%}
@@ -422,6 +436,8 @@ class SonosCatalogueLecteur extends HTMLElement {
     if (config.enceintes && !Array.isArray(config.enceintes)) throw new Error(tr("\"speakers\" must be a list"));
     if (config.groupes && !Array.isArray(config.groupes)) throw new Error(tr("\"groups\" must be a list"));
     if (config.theme && !["classic", "glassy", "sonos"].includes(config.theme)) throw new Error(tr("\"theme\" must be classic, glassy or sonos"));
+    if (config.choix_musique && !["inline", "popup", "hidden"].includes(config.choix_musique)) throw new Error(tr("\"choose_music\" must be inline, popup or hidden"));
+    if (config.rangees && !(Array.isArray(config.rangees) && config.rangees.every((x) => RANGEES.includes(x)))) throw new Error(tr("\"home_sections\" must be a list of: {x}", { x: RANGEES.join(", ") }));
     this._config = config;
     this._groupesConfig = (config.groupes || []).map((g) => ({
       nom: String(g.nom || tr("Group")), fixe: true,
@@ -454,6 +470,13 @@ class SonosCatalogueLecteur extends HTMLElement {
     this._horloge = setInterval(() => this._temps(), 1000);
     requestAnimationFrame(this._mesurer);
     setTimeout(this._mesurer, 400);
+    if (this._active) this._arriver(); // Home Assistant garde les vues deja ouvertes
+  }
+  _arriver() {
+    const e = arrivee;
+    arrivee = null;
+    if (e && e !== this._active && this._enceintes.some((x) => x.entity === e)) this._activer(e);
+    if (this._pageDuLien()) this._ouvrirDepart();
   }
   disconnectedCallback() {
     window.removeEventListener("resize", this._mesurer);
@@ -513,13 +536,40 @@ class SonosCatalogueLecteur extends HTMLElement {
     const ids = this._enceintes.map((e) => e.entity);
     const garde = lireMem("enceinte");
     this._active = ids.includes(garde) ? garde : ids.find((i) => this._hass.states[i]?.state === "playing") || ids[0];
+    arrivee = null;
     const s = this._accueil.services;
     this._actualiser();
-    this._choisirService(s.find((x) => x.id === lireMem("service")) || s[0]);
+    this._service = s.find((x) => x.id === lireMem("service")) || s[0];
+    this._ouvrirDepart();
     this._chargerSonos();
     this._chargerCompte();
     // Lire les autres services d'avance : en changer devient immediat.
-    setTimeout(async () => { for (const x of s) if (x !== this._service) await this._decouvrir(x); }, 1500);
+    setTimeout(async () => { for (const x of s) if (x !== this._service) await this._decouvrir(x); this._rafraichirAccueil(); }, 1500);
+  }
+
+  /* ---------- page de depart : le lien, puis le choix de l'utilisateur, puis celui de la carte ---------- */
+  _pageDuLien() { return new URLSearchParams(window.location.search).get("sonos_start"); }
+  _ouvrirDepart() {
+    const voulue = this._pageDuLien() || this._perso.debut || this._config.page || "home";
+    const service = this._accueil.services.find((s) => s.id === voulue || simple(s.nom) === simple(voulue));
+    if (service) return this._montrerService(service);
+    this._onglet = "accueil";
+    this._fermerLecteur();
+    this._choisirService(this._service);
+    this._page.scrollTop = 0;
+    if (voulue !== "home") this._dire(tr("{x} is not available: here is the home page.", { x: NOMS[voulue] || voulue }));
+    return undefined;
+  }
+  _choixDepart() {
+    const choix = [...(this._config.page ? [["", tr("Default")]] : []), ["home", tr("Home")], ...this._accueil.services.map((s) => [s.id, s.nom])];
+    const actuel = this._perso.debut || (this._config.page ? "" : "home");
+    if (!choix.some(([v]) => v === actuel)) choix.push([actuel, NOMS[actuel] || actuel]); // service absent : le choix est garde
+    return el("div", { class: "bascules", role: "group", "aria-label": tr("Open the player on") }, choix.map(([v, t]) => el("button", { class: "puce", "aria-pressed": String(v === actuel), onclick: async (e) => {
+      const b = e.currentTarget;
+      await this._modifierPerso((p) => { p.debut = v === "home" && !this._config.page ? "" : v; }, tr("Start page saved"));
+      const garde = this._perso.debut || (this._config.page ? "" : "home");
+      if (garde === v) [...b.parentNode.children].forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    } }, t)));
   }
 
   /* ---------- enceintes ---------- */
@@ -892,6 +942,7 @@ class SonosCatalogueLecteur extends HTMLElement {
     this._rechargerFile();
   }
   _naviguer(chemin) {
+    if (this._active) { garder("enceinte", this._active); arrivee = this._active; }
     history.pushState(null, "", chemin);
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
   }
@@ -1043,12 +1094,12 @@ class SonosCatalogueLecteur extends HTMLElement {
   _sectionPrereglages() {
     const liste = this._prereglages();
     return [
-      el("div", { class: "rangee" }, el("h2", {}, tr("Presets")), el("button", { class: "rond", "aria-label": tr("Create a preset"), onclick: () => this._creerPrereglage() }, icone("plus"))),
+      el("div", { class: "rangee" }, el("h2", {}, tr("Presets")), el("button", liste.length ? { class: "rond", "aria-label": tr("Create a preset"), onclick: () => this._creerPrereglage() } : { class: "lien ajout", onclick: () => this._creerPrereglage() }, icone("plus"), !liste.length && tr("Create a preset"))),
       liste.length ? el("div", { class: "prereglages" }, liste.map((x) => el("div", { class: "prereglage" },
         el("button", { "aria-label": tr("Play {x}", { x: x.nom }), onclick: () => this._lancerPrereglage(x) }, this._pochette(x.musique || {}),
           el("span", { class: "texte" }, el("b", { class: "coupe" }, x.nom), el("small", { class: "coupe" }, x.pieces.map((p) => this._nom(p.entity)).join(" + ")))),
         el("button", { class: "rond", "aria-label": tr("Delete the preset {x}", { x: x.nom }), onclick: () => this._confirmer(tr("Delete “{x}”?", { x: x.nom }), tr("The music itself is not deleted."), tr("Delete"), () => this._modifierPerso((p) => { p.prereglages = p.prereglages.filter((y) => y.nom !== x.nom); }, tr("Preset “{x}” deleted", { x: x.nom }))) }, icone("croix")))))
-        : el("button", { class: "prereglage", style: "width:100%;padding:14px 16px;display:block", onclick: () => this._creerPrereglage() }, el("b", {}, tr("Create a preset")), el("small", {}, tr("Save your favourite mix of music, rooms and volume."))),
+        : "",
     ];
   }
 
@@ -1096,13 +1147,13 @@ class SonosCatalogueLecteur extends HTMLElement {
   /* ---------- epingles et groupes : gardes dans Home Assistant, par utilisateur ---------- */
   async _chargerPerso() {
     const garde = await this._lirePerso().catch(() => lireMem("perso", null));
-    this._perso = { favoris: garde?.favoris || [], groupes: garde?.groupes || [], prereglages: garde?.prereglages || [] };
+    this._perso = { favoris: garde?.favoris || [], groupes: garde?.groupes || [], prereglages: garde?.prereglages || [], debut: garde?.debut || "" };
   }
   async _lirePerso() { return (await this._hass.callWS({ type: "frontend/get_user_data", key: "sonos_catalogue_lecteur" })).value; }
   async _modifierPerso(changer, message) {
     try {
       const v = await this._lirePerso(); // relire : un autre appareil a pu changer la liste
-      const p = { favoris: v?.favoris || [], groupes: v?.groupes || [], prereglages: v?.prereglages || [] };
+      const p = { favoris: v?.favoris || [], groupes: v?.groupes || [], prereglages: v?.prereglages || [], debut: v?.debut || "" };
       changer(p);
       await this._hass.callWS({ type: "frontend/set_user_data", key: "sonos_catalogue_lecteur", value: p });
       this._perso = p;
@@ -1166,6 +1217,7 @@ class SonosCatalogueLecteur extends HTMLElement {
         garder("theme", v); this._theme();
         [...e.currentTarget.parentNode.children].forEach((x) => x.setAttribute("aria-pressed", String(x === e.currentTarget)));
       } }, t))),
+      this._accueil && el("h3", {}, tr("Open the player on")), this._accueil && this._choixDepart(),
       el("button", { class: "choix", onclick: () => { fermer(); this._aller("auto"); } }, tr("Automatic music")),
       el("button", { class: "choix", onclick: () => fermer() }, tr("Close")));
     this._detailler(zone, aller, i, origine);
@@ -1261,7 +1313,12 @@ class SonosCatalogueLecteur extends HTMLElement {
   /* L'historique Sonos connait aussi ce qui est lance depuis l'appli ; la memoire locale prend le relais sinon. */
   _recents() {
     const vus = new Set(), ici = lireMem("recents", []).filter((x) => this._dispo(x));
-    return [...(this._compte?.recents.length ? [] : ici), ...(this._compte?.recents || [])].filter((x) => !vus.has(x.id) && vus.add(x.id)).slice(0, 20);
+    return [...(this._compte?.recents.length ? [] : ici), ...(this._compte?.recents || [])].filter((x) => !vus.has(x.id) && vus.add(x.id)).slice(0, 20).map((x) => (sur(x.image) ? x : { ...x, image: this._imageConnue(x) }));
+  }
+  /* L'historique Sonos oublie souvent la pochette : reprendre celle du service, pour le meme element ou le meme nom. */
+  _imageConnue(x) {
+    const memes = (this._accueil?.services.find((s) => s.id === x.service)?.rangees || []).flatMap((r) => r.items).filter((i) => i.type === x.type && sur(i.image));
+    return (memes.find((i) => i.id === x.id) || memes.find((i) => i.titre === x.titre))?.image || "";
   }
   _choisirTV() {
     return this._enceintes.map((e) => e.entity).filter((id) => {
@@ -1422,7 +1479,7 @@ class SonosCatalogueLecteur extends HTMLElement {
   _choisirService(service) {
     this._service = service;
     garder("service", service.id);
-    this._champ.placeholder = (STATIONS.includes(service.id) ? tr("Search for a station") : service.id === "com.apple.sonos-music" && tr("Track or artist")) || tr("Track, album, artist, playlist");
+    this._champ.placeholder = (STATIONS.includes(service.id) ? tr("Search for a station") : service.id === APPLE && tr("Track or artist")) || tr("Track, album, artist, playlist");
     this._cherche = "";
     this._resultats = null;
     this._pile = [];
@@ -1495,6 +1552,7 @@ class SonosCatalogueLecteur extends HTMLElement {
     this._minuteur = setTimeout(async () => {
       if (texte === this._cherche) return;
       this._cherche = texte;
+      this._filtre = null;
       this._pile = [];
       this._resultats = null;
       if (texte.length < 2) return this._afficher();
@@ -1544,11 +1602,27 @@ class SonosCatalogueLecteur extends HTMLElement {
     if (page) this._page.replaceChildren(...this._fiche(page));
     else if (this._onglet === "recherche") {
       this._page.replaceChildren(this._tete(tr("Search")), this._barre, this._puces(), this._zone = el("div"));
-      if (this._resultats) this._corpsRecherche(this._resultats.length ? this._resultats.flatMap((r) => this._rangee(r)) : this._vide(tr("No results for “{x}”", { x: this._cherche })));
+      if (this._resultats) this._corpsRecherche(this._resultats.length ? this._trier(this._resultats) : this._vide(tr("No results for “{x}”", { x: this._cherche })));
       else if (this._cherche?.length > 1) this._corpsRecherche(this._os());
       else this._corpsRecherche(this._vide(STATIONS.includes(this._service.id) ? tr("Search for a station by name.") : tr("Search for a track, an artist or an album.")));
     } else this._page.replaceChildren(...(this._onglet === "auto" ? this._pageAuto() : this._onglet === "service" ? this._pageService() : this._pageAccueil()));
     this._marquer();
+  }
+  /* Une puce par sorte de resultat ; une fois choisie, tout ce qui a ete trouve est montre. */
+  _trier(rangees) {
+    const sortes = [...new Set(rangees.map((r) => r.titre))];
+    if (!sortes.includes(this._filtre)) this._filtre = null;
+    const puce = (v, texte) => el("button", { class: "puce", "aria-pressed": String(this._filtre === v), onclick: () => {
+      this._filtre = v;
+      this._corpsRecherche(this._trier(rangees));
+      this._marquer();
+      [...this._zone.querySelectorAll(".puce")].find((n) => n.getAttribute("aria-pressed") === "true")?.focus({ preventScroll: true });
+    } }, texte);
+    return [
+      sortes.length > 1 && el("div", { class: "puces", role: "group", "aria-label": tr("Show") }, puce(null, tr("All")), sortes.map((x) => puce(x, tr(x)))),
+      this._service.id === APPLE && el("p", { class: "aide" }, tr("Sonos only searches artists and tracks in Apple Music. Open an artist to see the albums.")),
+      ...rangees.filter((r) => !this._filtre || r.titre === this._filtre).flatMap((r) => this._rangee(this._filtre ? { ...r, tout: true } : r)),
+    ].filter(Boolean);
   }
   _corpsRecherche(...n) { this._zone?.replaceChildren(...n.flat()); }
   _tete(titre) { return el("div", { class: "tete" }, el("h1", {}, titre)); }
@@ -1560,18 +1634,18 @@ class SonosCatalogueLecteur extends HTMLElement {
   /* L'accueil reunit tous les services, comme l'appli Sonos ; chaque service garde sa propre page. */
   _pageAccueil() {
     const services = this._accueil.services, recents = this._recents(), tv = this._choisirTV(), favoris = this._compte?.favoris || [];
-    const rangee = (titre, items) => (items.length ? this._rangee({ titre, items, melange: true }) : []);
-    return [
-      this._tete(this._config.titre || tr("Your sound system")),
-      ...this._sectionPrereglages(),
-      ...(this._compte || recents.length ? rangee("Recently played", recents) : this._os()),
-      el("div", { class: "rangee" }, el("h2", {}, tr("Your services"))),
-      el("div", { class: "disques" }, services.map((x) => el("button", { onclick: () => this._montrerService(x) }, logo(x, el("i", { class: "sans" }, icone("note"))), el("span", { class: "coupe" }, x.nom)))),
-      ...rangee("Pinned items", this._favoris()),
-      ...rangee("Sonos favourites", favoris),
-      ...rangee("Sonos playlists", this._sonos || []),
-      ...(tv.length ? [el("div", { class: "rangee" }, el("h2", {}, tr("Your sources"))), ...tv.map((id) => el("button", { class: "source", onclick: () => { this._activer(id); this._agir("media_player", "select_source", { source: "TV" }, id); } }, el("span", { class: "sans" }, icone("tv")), `${tr("TV")} · ${this._nom(id)}`))] : []),
-    ].filter(Boolean);
+    const rangee = (titre, items, sous) => (items.length ? this._rangee({ titre, items, melange: true, sous }) : []);
+    const blocs = {
+      presets: () => this._sectionPrereglages(),
+      recently_played: () => (this._compte || recents.length ? rangee("Recently played", recents, this._compte?.recents.length > 0 && tr("Shared by everyone who uses this Sonos account")) : this._os()),
+      services: () => [el("div", { class: "rangee" }, el("h2", {}, tr("Your services"))),
+        el("div", { class: "disques" }, services.map((x) => el("button", { onclick: () => this._montrerService(x) }, logo(x, el("i", { class: "sans" }, icone("note"))), el("span", { class: "coupe" }, x.nom))))],
+      pinned: () => rangee("Pinned items", this._favoris()),
+      sonos_favourites: () => rangee("Sonos favourites", favoris),
+      sonos_playlists: () => rangee("Sonos playlists", this._sonos || []),
+      sources: () => (tv.length ? [el("div", { class: "rangee" }, el("h2", {}, tr("Your sources"))), ...tv.map((id) => el("button", { class: "source", onclick: () => { this._activer(id); this._agir("media_player", "select_source", { source: "TV" }, id); } }, el("span", { class: "sans" }, icone("tv")), `${tr("TV")} · ${this._nom(id)}`))] : []),
+    };
+    return [this._tete(this._config.titre || tr("Your sound system")), ...new Set(this._config.rangees || RANGEES)].flatMap((x) => (blocs[x] ? blocs[x]() : [x])).filter(Boolean);
   }
 
   _pageService() {
@@ -1580,9 +1654,18 @@ class SonosCatalogueLecteur extends HTMLElement {
     return [
       this._tete(s.nom), this._puces(),
       recents.length ? el("div", { class: "reprises", role: "group", "aria-label": tr("Recently played") }, recents.map((x) => el("button", { class: "reprise", "aria-label": tr("Play {x}", { x: x.titre }), onclick: () => this._lire(x) }, this._pochette(x), el("span", {}, x.titre)))) : "",
-      ...s.rangees.flatMap((r) => this._rangee(r)),
+      s.rangees.length > 2 ? el("div", { class: "puces", role: "group", "aria-label": tr("Go to") }, s.rangees.map((r, k) => el("button", { class: "puce", onclick: () => this._sauter(k) }, tr(r.titre)))) : "",
+      ...s.rangees.flatMap((r, k) => { const n = this._rangee(r); n[0].dataset.rang = k; return n; }),
       ...(s.erreur ? [this._vide(s.erreur, () => { this._decouvrir(s); this._afficher(); })] : s.complet ? (s.rangees.length ? [] : [this._vide(tr("Nothing to show for this service."))]) : this._os()),
     ].filter(Boolean);
+  }
+
+  _sauter(k) {
+    const n = this._page.querySelector(`[data-rang="${k}"]`);
+    if (!n) return;
+    this._page.scrollTop += n.getBoundingClientRect().top - this._page.getBoundingClientRect().top - 12;
+    n.tabIndex = -1;
+    n.focus({ preventScroll: true });
   }
 
   _os() { return [el("div", { class: "os", style: "width:160px;height:22px;margin:28px 0 12px" }), el("div", { class: "rail" }, Array.from({ length: 6 }, () => el("div", { class: "tuile" }, el("div", { class: "os", style: "aspect-ratio:1" }))))]; }
@@ -1605,14 +1688,21 @@ class SonosCatalogueLecteur extends HTMLElement {
     img.src = url;
     boite.append(img);
   }
-  _pochette(item, rate) { const b = el("span", { class: "pochette" }, icone("note")); this._remplir(b, item.image, rate); return b; }
+  /* Sans image, une grande vignette porte le nom de la musique. */
+  _pochette(item, rate, nom) {
+    const b = el("span", { class: "pochette" }, icone("note"));
+    const nommer = () => nom && b.replaceChildren(el("span", { class: "nomme", "aria-hidden": "true" }, el("span", {}, nom)));
+    if (!sur(item.image)) nommer();
+    this._remplir(b, item.image, () => { nommer(); rate?.(); });
+    return b;
+  }
 
   _tuile(item) {
     const dossier = item.type === "dossier", jouable = item.type !== "artiste" && !dossier, station = ["station", "playlist_sonos"].includes(item.type);
     const ouvrir = () => (station || item.type === "titre" ? this._lire(item) : this._ouvrir(item));
     return el("div", { class: `tuile ${item.type}` },
       el("div", { class: "boite" },
-        el("button", { style: "display:block;width:100%", "aria-label": tr(station || item.type === "titre" ? "Play {x}" : "Open {x}", { x: item.titre }), onclick: ouvrir }, this._pochette(item)),
+        el("button", { style: "display:block;width:100%", "aria-label": tr(station || item.type === "titre" ? "Play {x}" : "Open {x}", { x: item.titre }), onclick: ouvrir }, this._pochette(item, null, item.titre)),
         jouable && el("button", { class: "vite", "aria-label": tr("Play {x}", { x: item.titre }), onclick: () => this._lire(item) }, icone("lire"))),
       el("div", { class: "bas" },
         el("button", { tabindex: -1, onclick: ouvrir }, el("b", {}, item.titre), this._legende(item)),
@@ -1628,14 +1718,14 @@ class SonosCatalogueLecteur extends HTMLElement {
   }
 
   _rangee(r) {
-    const tete = (suite) => el("div", { class: "rangee" }, el("h2", {}, tr(r.titre)), suite);
+    const tete = (suite) => el("div", { class: "rangee" }, el("h2", {}, tr(r.titre), r.sous && el("small", {}, r.sous)), suite);
     if (r.items[0]?.type === "titre" && !r.melange) {
-      const tout = this._ouvertes.has(r.titre);
+      const tout = r.tout || this._ouvertes.has(r.titre);
       const liste = tout ? r.items : r.items.slice(0, 5);
-      return [tete(r.items.length > 5 && this._basculer(r, tout)), ...liste.map((t) => this._piste(t))];
+      return [tete(!r.tout && r.items.length > 5 && this._basculer(r, tout)), ...liste.map((t) => this._piste(t))];
     }
-    const tout = r.grille || this._ouvertes.has(r.titre); // le contenu d'un dossier est montre en entier
-    return [tete(!r.grille && r.items.length > 3 && this._basculer(r, tout)), el("div", { class: tout ? "grille" : "rail" }, r.items.map((i) => this._tuile(i)))];
+    const tout = r.grille || r.tout || this._ouvertes.has(r.titre); // le contenu d'un dossier est montre en entier
+    return [tete(!r.grille && !r.tout && r.items.length > 3 && this._basculer(r, tout)), el("div", { class: tout ? "grille" : "rail" }, r.items.map((i) => this._tuile(i)))];
   }
   _basculer(r, ouvert) {
     return el("button", { class: "lien", onclick: () => { ouvert ? this._ouvertes.delete(r.titre) : this._ouvertes.add(r.titre); const y = this._page.scrollTop; this._afficher(); this._page.scrollTop = y; } }, ouvert ? tr("Show less") : tr("See all"));
@@ -1742,6 +1832,20 @@ svg{width:21px;height:21px;fill:currentColor;flex:none;display:block}
 .pochette img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .coin{position:absolute;top:10px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.88);color:#2a211a;box-shadow:0 2px 10px rgba(60,40,22,.22)}
 .coin.g{left:10px}.coin.d{right:10px}
+/* Petite hauteur : les deux boutons cote a cote, et le volet sur toute la carte. */
+.fixe .zone>.art{container:art/size}
+@container art (max-height:115px){
+ .coin{top:50%;translate:0 -50%}
+ .choisir{top:50%;bottom:auto;translate:0 -50%;min-height:44px}
+ .coin.g~.choisir{left:64px}
+}
+.couvre .zone{position:static}
+.couvre .volet{inset:14px}
+.couvre>*:not(.zone):not(.toast){visibility:hidden}
+.fenetre{width:min(440px,92vw);max-width:none;padding:14px;border:0;border-radius:22px;background:#fbf5ec;color:var(--encre);box-shadow:0 12px 50px rgba(0,0,0,.4)}
+.fenetre::backdrop{background:rgba(0,0,0,.5)}
+.fenetre .volet{position:static;height:min(70vh,560px)}
+.classic .fenetre{background:#fff}.classic.nuit .fenetre{background:#201d28}.sonos .fenetre{background:var(--teinte-art,#2b3437)}
 .volet{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px}
 .volet .tete{display:flex;align-items:center;justify-content:space-between;flex:none;min-height:40px;font-size:17px;font-weight:600}
 .volet .liste{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;scrollbar-width:none;border-radius:16px}
@@ -1838,10 +1942,15 @@ class SonosCatalogueMini extends SonosCatalogueLecteur {
     this._sous = el("small", { class: "coupe" });
     r.art.push(art); r.titre.push(t); r.qui.push(q);
     const plein = this._config.lien;
-    this._vueArt = el("div", { style: "height:100%" }, art,
+    const choix = this._config.choix_musique || "inline";
+    this._vueArt = el("div", { class: "art", style: "height:100%" }, art,
       plein && el("button", { class: "coin g", "aria-label": tr("Open the full player"), onclick: () => this._naviguer(plein) }, icone("agrandir")),
-      el("button", { class: "choisir", onclick: () => this._montrer("musique") }, icone("note"), tr("Choose music")));
+      choix !== "hidden" && el("button", { class: "choisir", "aria-haspopup": choix === "popup" ? "dialog" : null, onclick: () => this._montrer("musique") }, icone("note"), tr("Choose music")));
     this._vueVolet = el("div", { class: "volet", hidden: true });
+    this._fenetre = choix === "popup" && el("dialog", { class: "fenetre", "aria-label": tr("Music"),
+      onclose: () => { if (this._volet === "musique") this._montrer(null); },
+      onclick: (e) => { if (e.target === this._fenetre) this._fenetre.close(); } }, el("div", { class: "volet" }));
+    this._vueMusique = this._fenetre ? this._fenetre.firstChild : this._vueVolet;
     this._pct = el("span", { class: "pct" });
     this._boutonPieces = b(null, "enceintes", tr("Speakers"), () => this._montrer(this._volet === "pieces" ? null : "pieces"));
     const vol = this._creerVolume(() => this._groupe(), tr("Volume"));
@@ -1849,7 +1958,7 @@ class SonosCatalogueMini extends SonosCatalogueLecteur {
     r.vol.push(vol);
     this._toast = el("div", { class: "toast", role: "status" });
     this._app = el("div", { class: `app${this._config.hauteur ? " fixe" : ""}` },
-      el("div", { class: "zone" }, this._vueArt, this._vueVolet),
+      this._vueZone = el("div", { class: "zone" }, this._vueArt, this._vueVolet),
       el("div", { class: "titres" }, this._sous, t, q),
       this._creerAvance(),
       el("div", { class: "barre" },
@@ -1858,7 +1967,7 @@ class SonosCatalogueMini extends SonosCatalogueLecteur {
         b("jouer", "lire", tr("Play"), () => (this._retour ? this._agir("sonos", "play_queue", {}, this._chef()) : this._media(this._i.joue ? "media_pause" : "media_play")), "jouer"),
         b("saut", "suivant", tr("Next track"), () => this._media("media_next_track")), this._boutonPieces),
       el("div", { class: "barre son" }, b(null, "moins", tr("Volume down"), () => this._pas(-5)), vol, this._pct, b(null, "volume", tr("Volume up"), () => this._pas(5))),
-      this._toast);
+      this._toast, this._fenetre);
     if (this._config.hauteur) this._app.style.height = String(this._config.hauteur).replace(/^(\d+)$/, "$1px");
     this.shadowRoot.append(el("style", {}, STYLE_MINI), this._app);
     this._theme();
@@ -1913,16 +2022,20 @@ class SonosCatalogueMini extends SonosCatalogueLecteur {
 
   /* La pochette laisse sa place au choix des enceintes ou de la musique. */
   _montrer(volet) {
+    const fenetre = volet === "musique" && this._fenetre, ici = volet && !fenetre;
     this._volet = volet;
-    this._vueArt.hidden = !!volet;
-    this._vueVolet.hidden = !volet;
+    this._vueArt.hidden = !!ici;
+    this._vueVolet.hidden = !ici;
+    this._app.classList.toggle("couvre", !!(ici && this._config.hauteur && this._vueZone.clientHeight < 260));
     this._feuillePieces = volet === "pieces" ? this._vueVolet : null;
     if (volet === "pieces") this._dessinerPieces();
     if (volet === "musique") { this._musiqueCle = null; this._dessinerMusique(); }
+    if (fenetre && !fenetre.open) fenetre.showModal();
+    if (!volet && this._fenetre?.open) this._fenetre.close();
   }
   _fermerPieces() { this._montrer(null); }
   _tete(titre) {
-    return el("div", { class: "tete" }, titre, el("button", { class: "rond", style: "width:44px", "aria-label": tr("Back to the artwork"), onclick: () => this._montrer(null) }, icone("croix")));
+    return el("div", { class: "tete" }, titre, el("button", { class: "rond", style: "width:44px", "aria-label": this._volet === "musique" && this._fenetre ? tr("Close") : tr("Back to the artwork"), onclick: () => this._montrer(null) }, icone("croix")));
   }
 
   _dessinerPieces() {
@@ -1963,10 +2076,10 @@ class SonosCatalogueMini extends SonosCatalogueLecteur {
       this._champMusique = el("input", { class: "cherche", type: "search", placeholder: tr("Track, album, playlist…"), "aria-label": tr("Search for music"), autocomplete: "off", enterkeyhint: "search",
         oninput: () => this._chercherMusique(450), onkeydown: (e) => { e.stopPropagation(); if (e.key === "Enter") this._chercherMusique(0); if (e.key === "Escape") this._montrer(null); } });
     }
-    if (!this._champMusique.isConnected || this._champMusique.parentNode !== this._vueVolet) {
+    if (!this._champMusique.isConnected || this._champMusique.parentNode !== this._vueMusique) {
       this._listeMusique = el("div", { class: "liste" });
       this._choixService = el("div", { class: "services", role: "group", "aria-label": tr("Service") });
-      this._vueVolet.replaceChildren(this._tete(tr("Music")), this._champMusique, this._choixService, this._listeMusique);
+      this._vueMusique.replaceChildren(this._tete(tr("Music")), this._champMusique, this._choixService, this._listeMusique);
     }
     this._choixService.hidden = services.length < 2 || texte.length < 2;
     this._choixService.replaceChildren(...services.map((s) => el("button", { "aria-pressed": String(s === this._service), onclick: () => { this._service = s; this._chercherMusique(0); } }, logo(s, ""), s.nom)));
@@ -2069,7 +2182,12 @@ input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radiu
  .barre .avance time:first-of-type{order:-1}
  .barre .avance input{height:20px}
 }
-@container carte (max-width:679px){.barre .rang>.son{grid-column:1/-1;grid-row:2}}
+@container carte (max-width:679px){
+ .barre .rang>.son{grid-column:1/-1;grid-row:2}
+ .trio .barre .rang>.fin{grid-column:2/-1;grid-row:1}
+ .trio .barre .rang>.commandes{grid-column:1/-1;grid-row:2;justify-content:center;gap:20px}
+ .trio .barre .rang>.son{grid-row:3}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
 
@@ -2207,10 +2325,11 @@ class SonosCatalogueBarre extends SonosCatalogueCarte {
     r.ou.push(ou); r.art.push(art);
     this._suivre = [];
     const [melange, avant, jouer, apres, repete] = this._creerCommandes(true);
-    [melange, avant, apres, repete].forEach((n) => n.classList.add("large"));
+    const trio = this._config.boutons_titres === true; // precedent et suivant, meme sur une carte etroite
+    [melange, repete, ...(trio ? [] : [avant, apres])].forEach((n) => n.classList.add("large"));
     this._boutonPieces = el("button", { class: "rond", "aria-expanded": "false", "aria-label": tr("Speakers"), onclick: () => { this._ouvert = !this._ouvert; this._actualiser(); } }, icone("enceintes"));
     this._corps = el("div");
-    this._app = el("div", { class: "app" }, el("div", { class: "barre" },
+    this._app = el("div", { class: `app${trio ? " trio" : ""}` }, el("div", { class: "barre" },
       el("div", { class: "rang" },
         el("button", { class: "quoi", "aria-label": tr("Open the player"), onclick: () => (this._config.lien ? this._naviguer(this._config.lien) : this._boutonPieces.click()) }, art,
           el("span", { class: "texte" }, ou, el("small", { class: "origine" }, this._logo, this._ligne))),

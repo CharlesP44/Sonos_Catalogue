@@ -1,6 +1,17 @@
 /* Sonos Catalogue: texts of the cards. The English text is the key; add a language by adding a dictionary. */
 const TEXTS = {
   "fr": {
+    "All": "Tout",
+    "Show": "Afficher",
+    "Go to": "Aller à",
+    "Default": "Par défaut",
+    "Open the player on": "Ouvrir le lecteur sur",
+    "Start page saved": "Page de départ enregistrée",
+    "{x} is not available: here is the home page.": "{x} n'est pas disponible : voici l'accueil.",
+    "Shared by everyone who uses this Sonos account": "Commun à tous ceux qui utilisent ce compte Sonos",
+    "Sonos only searches artists and tracks in Apple Music. Open an artist to see the albums.": "Dans Apple Music, Sonos ne cherche que les artistes et les titres. Ouvrez un artiste pour voir ses albums.",
+    "\"choose_music\" must be inline, popup or hidden": "\"choose_music\" doit être inline, popup ou hidden",
+    "\"home_sections\" must be a list of: {x}": "\"home_sections\" doit être une liste de : {x}",
     "Home": "Accueil",
     "Show more": "Afficher la suite",
     "Add to queue": "Ajouter à la file",
@@ -237,7 +248,6 @@ const TEXTS = {
     "Preset “{x}” saved": "Préréglage « {x} » enregistré",
     "Presets": "Préréglages",
     "Rooms and volume only": "Pièces et volume seulement",
-    "Save your favourite mix of music, rooms and volume.": "Enregistrez vos combinaisons préférées de musique, de pièces et de volume.",
     "Search for {x}": "Rechercher {x}",
     "Slim playback bar for the top or bottom of a page": "Barre de lecture fine, pour le haut ou le bas d'une page",
     "Sonos theme": "Thème Sonos",
@@ -259,6 +269,17 @@ const TEXTS = {
     "Track": "Titre"
   },
   "es": {
+    "All": "Todo",
+    "Show": "Mostrar",
+    "Go to": "Ir a",
+    "Default": "Predeterminado",
+    "Open the player on": "Abrir el reproductor en",
+    "Start page saved": "Página de inicio guardada",
+    "{x} is not available: here is the home page.": "{x} no está disponible: esta es la página de inicio.",
+    "Shared by everyone who uses this Sonos account": "Común a todos los que usan esta cuenta de Sonos",
+    "Sonos only searches artists and tracks in Apple Music. Open an artist to see the albums.": "En Apple Music, Sonos solo busca artistas y canciones. Abre un artista para ver sus álbumes.",
+    "\"choose_music\" must be inline, popup or hidden": "\"choose_music\" debe ser inline, popup o hidden",
+    "\"home_sections\" must be a list of: {x}": "\"home_sections\" debe ser una lista de: {x}",
     "Home": "Inicio",
     "Show more": "Mostrar más",
     "Add to queue": "Añadir a la cola",
@@ -495,7 +516,6 @@ const TEXTS = {
     "Preset “{x}” saved": "Ajuste «{x}» guardado",
     "Presets": "Ajustes guardados",
     "Rooms and volume only": "Solo habitaciones y volumen",
-    "Save your favourite mix of music, rooms and volume.": "Guarda tus combinaciones favoritas de música, habitaciones y volumen.",
     "Search for {x}": "Buscar {x}",
     "Slim playback bar for the top or bottom of a page": "Barra de reproducción fina, para la parte superior o inferior de una página",
     "Sonos theme": "Tema Sonos",
@@ -517,6 +537,17 @@ const TEXTS = {
     "Track": "Canción"
   },
   "it": {
+    "All": "Tutto",
+    "Show": "Mostra",
+    "Go to": "Vai a",
+    "Default": "Predefinito",
+    "Open the player on": "Apri il lettore su",
+    "Start page saved": "Pagina iniziale salvata",
+    "{x} is not available: here is the home page.": "{x} non è disponibile: ecco la pagina iniziale.",
+    "Shared by everyone who uses this Sonos account": "In comune tra tutti quelli che usano questo account Sonos",
+    "Sonos only searches artists and tracks in Apple Music. Open an artist to see the albums.": "In Apple Music, Sonos cerca solo artisti e brani. Apri un artista per vedere i suoi album.",
+    "\"choose_music\" must be inline, popup or hidden": "\"choose_music\" deve essere inline, popup o hidden",
+    "\"home_sections\" must be a list of: {x}": "\"home_sections\" deve essere un elenco di: {x}",
     "Home": "Home",
     "Show more": "Mostra altro",
     "Add to queue": "Aggiungi alla coda",
@@ -753,7 +784,6 @@ const TEXTS = {
     "Preset “{x}” saved": "Preselezione «{x}» salvata",
     "Presets": "Preselezioni",
     "Rooms and volume only": "Solo stanze e volume",
-    "Save your favourite mix of music, rooms and volume.": "Salva le tue combinazioni preferite di musica, stanze e volume.",
     "Search for {x}": "Cerca {x}",
     "Slim playback bar for the top or bottom of a page": "Barra di riproduzione sottile, per la parte alta o bassa di una pagina",
     "Sonos theme": "Tema Sonos",
@@ -805,7 +835,7 @@ export const logo = (service, icone) => {
 };
 
 /* Card options are in English; the French names used before version 1.1 still work. */
-const ANCIENS = { speakers: "enceintes", title: "titre", groups: "groupes", animated_background: "fond_anime", link: "lien", height: "hauteur", start: "depart", name: "nom" };
+const ANCIENS = { speakers: "enceintes", title: "titre", groups: "groupes", animated_background: "fond_anime", link: "lien", height: "hauteur", start: "depart", name: "nom", choose_music: "choix_musique", home_sections: "rangees", start_page: "page", track_buttons: "boutons_titres" };
 export const reglages = (brut) => {
   if (Array.isArray(brut)) return brut.map(reglages);
   if (!brut || typeof brut !== "object") return brut;
